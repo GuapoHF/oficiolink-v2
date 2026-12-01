@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Search, ShieldCheck, MapPin, ArrowRight, Camera, FileCheck2, MessageSquareQuote, BadgeCheck } from 'lucide-react';
-import { AppView, Specialist, TradeCategory, TradeCategoryId } from '../types/oficiolink';
+import { Specialist, TradeCategory, TradeCategoryId } from '../types/oficiolink';
 import { TradeIcon } from '../components/TradeIcon';
 import { Avatar, Badge, Button, Card, Container, Rating, formatMXN } from '../components/ui';
 
@@ -10,7 +10,8 @@ interface LandingViewProps {
   onExploreWithFilters: (trade: TradeCategoryId, city: string, query: string) => void;
   onSelectSpecialist: (specialist: Specialist) => void;
   onRequestService: (specialist: Specialist) => void;
-  onNavigate: (view: AppView) => void;
+  onRegisterSpecialist: () => void;
+  loading: boolean;
 }
 
 const CITIES = ['CDMX', 'Guadalajara', 'Monterrey', 'Puebla', 'Querétaro'];
@@ -21,7 +22,8 @@ export const LandingView: React.FC<LandingViewProps> = ({
   onExploreWithFilters,
   onSelectSpecialist,
   onRequestService,
-  onNavigate,
+  onRegisterSpecialist,
+  loading,
 }) => {
   const [trade, setTrade] = useState<TradeCategoryId>('todos');
   const [city, setCity] = useState('Todas');
@@ -43,7 +45,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
       <section className="bg-gradient-to-b from-[#DBF6FF] to-[#F8FAFC]">
         <Container className="pt-14 pb-14 sm:pt-20 sm:pb-16 text-center">
           <Badge tone="red" className="mb-6">
-            <ShieldCheck className="w-3.5 h-3.5" /> Identidad verificada con INE y biométrico
+            <ShieldCheck className="w-3.5 h-3.5" /> INE y selfie revisados por personas
           </Badge>
           <h1 className="font-display font-extrabold text-4xl sm:text-6xl text-slate-900 max-w-3xl mx-auto leading-[1.1]">
             Encuentra al especialista técnico <span className="text-[#FF2E3A]">que sí cumple</span>
@@ -97,8 +99,10 @@ export const LandingView: React.FC<LandingViewProps> = ({
 
           <div className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-2 text-sm text-slate-600">
             <span><strong className="text-slate-900">{specialists.length}</strong> especialistas verificados</span>
-            <span><strong className="text-slate-900">4.9</strong> calificación promedio</span>
-            <span><strong className="text-slate-900">100%</strong> reseñas de servicios reales</span>
+            {specialists.some((s) => s.reviewsCount > 0) && (
+              <span><strong className="text-slate-900">{(specialists.filter((s) => s.reviewsCount > 0).reduce((a, s) => a + s.rating, 0) / specialists.filter((s) => s.reviewsCount > 0).length).toFixed(1)}</strong> calificación promedio</span>
+            )}
+            <span>Reseñas solo de servicios reales</span>
           </div>
         </Container>
       </section>
@@ -129,7 +133,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                   <TradeIcon name={c.iconName} className="w-5 h-5" />
                 </span>
                 <h3 className="font-display font-bold text-slate-900 mt-4">{c.shortName}</h3>
-                <p className="text-sm text-slate-500 mt-1">{c.specialistsCount} especialistas</p>
+                <p className="text-sm text-slate-500 mt-1">{c.specialistsCount > 0 ? `${c.specialistsCount} ${c.specialistsCount === 1 ? 'especialista' : 'especialistas'}` : 'Próximamente'}</p>
               </button>
             ))}
           </div>
@@ -141,6 +145,14 @@ export const LandingView: React.FC<LandingViewProps> = ({
         <Container>
           <h2 className="font-display font-extrabold text-3xl text-slate-900">Especialistas mejor calificados</h2>
           <p className="text-slate-600 mt-2 mb-8">Perfiles con identidad verificada y trabajos comprobables.</p>
+          {loading && <p className="text-slate-500">Cargando especialistas…</p>}
+          {!loading && featured.length === 0 && (
+            <Card className="p-10 text-center">
+              <p className="font-display font-bold text-lg text-slate-900">Estamos verificando a los primeros especialistas</p>
+              <p className="text-slate-600 mt-2">¿Eres especialista técnico? Sé de los primeros en tener tu perfil verificado.</p>
+              <Button className="mt-5" onClick={onRegisterSpecialist}>Crear mi perfil</Button>
+            </Card>
+          )}
           <div className="grid md:grid-cols-3 gap-6">
             {featured.map((sp) => (
               <Card key={sp.id} className="p-6 flex flex-col">
@@ -152,7 +164,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                   </div>
                 </div>
                 <div className="flex items-center gap-3 mt-4">
-                  <Rating value={sp.rating} count={sp.reviewsCount} />
+                  {sp.reviewsCount > 0 ? <Rating value={sp.rating} count={sp.reviewsCount} /> : <span className="text-sm text-slate-500">Nuevo en OficioLink</span>}
                   {sp.verified && (
                     <Badge tone="green">
                       <BadgeCheck className="w-3.5 h-3.5" /> Verificado
@@ -209,7 +221,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 presentación.
               </p>
             </div>
-            <Button size="lg" onClick={() => onNavigate('onboarding')} className="shrink-0">
+            <Button size="lg" onClick={onRegisterSpecialist} className="shrink-0">
               Crear mi perfil verificado <ArrowRight className="w-4 h-4" />
             </Button>
           </div>

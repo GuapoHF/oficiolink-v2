@@ -1,524 +1,328 @@
-import React, { useState, useEffect } from 'react';
-import {
-  AppView,
-  Specialist,
-  TradeCategoryId,
-  ServiceRequest,
-  ServiceRequestStatus,
-  PortfolioProject,
-  VerifiedReview,
-  AuthSessionState,
-  SecurityAuditLogEntry,
-} from './types/oficiolink';
-import { TRADE_CATEGORIES } from './data/mockData';
-import {
-  loadPersistedSpecialists,
-  savePersistedSpecialists,
-  loadPersistedRequests,
-  savePersistedRequests,
-  loadPersistedAuditLogs,
-  savePersistedAuditLogs,
-  resetLocalDatabaseToDefaultSeed,
-} from './services/databaseService';
-import {
-  createSecureSessionState,
-  assertServerAuthenticated,
-  createAuditLogEntry,
-} from './security/securityEngine';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, AlertTriangle } from 'lucide-react';
+import { AppView, ServiceRequest, Specialist, TradeCategoryId } from './types/oficiolink';
+import { TRADE_CATEGORIES } from './data/categories';
+import { fetchMyRequests, fetchSpecialists, friendlyError } from './services/api';
+import { useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { ServiceRequestModal } from './components/ServiceRequestModal';
-import {
-  DemoFloatingBar,
-  QuickDemoModeId,
-} from './components/DemoFloatingBar';
 import { LandingView } from './views/LandingView';
 import { ExplorerView } from './views/ExplorerView';
 import { ProfileView } from './views/ProfileView';
 import { OnboardingView } from './views/OnboardingView';
 import { DashboardView } from './views/DashboardView';
 import { SecurityView } from './views/SecurityView';
-import { CheckCircle2 } from 'lucide-react';
+import { AuthView, AuthMode } from './views/AuthView';
+import { AdminView } from './views/AdminView';
+
+const PROTECTED: AppView[] = ['dashboard', 'onboarding', 'admin'];
+const VIEWS: AppView[] = ['landing', 'explorer', 'profile', 'auth', 'onboarding', 'dashboard', 'admin', 'security'];
+
+/** Lee la pantalla desde la URL (#/vista o #/profile/<id>) para que recargar y "atrás" funcionen. */
+function readHash(): { view: AppView; id: string | null } {
+  const [, v, id] = window.location.hash.split('/');
+  const view = VIEWS.includes(v as AppView) ? (v as AppView) : 'landing';
+  return { view, id: view === 'profile' && id ? decodeURIComponent(id) : null };
+}
 
 export function App() {
-  const [currentView, setCurrentView] = useState<AppView>('landing');
-  const [activeDemoMode, setActiveDemoMode] =
-    useState<QuickDemoModeId>('public_visitor');
-  const [dashboardMode, setDashboardMode] = useState<'especialista' | 'cliente'>(
-    'especialista'
-  );
+  const { user, profile, loading, profileError, signOut, refreshProfile } = useAuth();
 
-  const [specialists, setSpecialists] = useState<Specialist[]>(() =>
-    loadPersistedSpecialists()
-  );
-  const [selectedSpecialist, setSelectedSpecialist] = useState<Specialist>(
-    () => loadPersistedSpecialists()[0]
-  );
-  const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>(() =>
-    loadPersistedRequests()
-  );
-  const [auditLogs, setAuditLogs] = useState<SecurityAuditLogEntry[]>(() =>
-    loadPersistedAuditLogs()
-  );
+  const [currentView, setCurrentView] = useState<AppView>(() => readHash().view);
+  const [afterAuth, setAfterAuth] = useState<AppView | null>(null);
+  const [authMode, setAuthMode] = useState<AuthMode>('login');
+  const [authRole, setAuthRole] = useState<'client' | 'specialist'>('client');
 
-  // Control #6 & #9: Active Server-Validated Session & __Host- Cookie State
-  const [session, setSession] = useState<AuthSessionState>(() =>
-    createSecureSessionState(
-      'esp-1',
-      'roberto.mendoza@oficiolink.mx',
-      'Ing. Téc. Roberto Mendoza Morales',
-      'specialist',
-      1
-    )
-  );
+  const [specialists, setSpecialists] = useState<Specialist[]>([]);
+  const [specialistsLoading, setSpecialistsLoading] = useState(true);
+  const [specialistsError, setSpecialistsError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() => readHash().id);
+  const [requests, setRequests] = useState<ServiceRequest[]>([]);
 
-  // Persist to local database replica
-  useEffect(() => {
-    savePersistedSpecialists(specialists);
-  }, [specialists]);
-
-  useEffect(() => {
-    savePersistedRequests(serviceRequests);
-  }, [serviceRequests]);
-
-  useEffect(() => {
-    savePersistedAuditLogs(auditLogs);
-  }, [auditLogs]);
-
-  // Explorer initial filter state passed from Landing Page
   const [explorerTrade, setExplorerTrade] = useState<TradeCategoryId>('todos');
-  const [explorerCity, setExplorerCity] = useState<string>('Todas');
-  const [explorerQuery, setExplorerQuery] = useState<string>('');
+  const [explorerCity, setExplorerCity] = useState('Todas');
+  const [explorerQuery, setExplorerQuery] = useState('');
 
-  // Service Request Modal state
-  const [requestModalOpen, setRequestModalOpen] = useState<boolean>(false);
-  const [modalTargetSpecialist, setModalTargetSpecialist] = useState<Specialist | null>(
-    null
+  const [requestModalOpen, setRequestModalOpen] = useState(false);
+  const [modalTarget, setModalTarget] = useState<Specialist | null>(null);
+  const [toast, setToast] = useState<{ msg: string; kind: 'ok' | 'warn' } | null>(null);
+
+  const notify = useCallback((msg: string, kind: 'ok' | 'warn' = 'ok') => {
+    setToast({ msg, kind });
+    window.setTimeout(() => setToast((t) => (t?.msg === msg ? null : t)), 5000);
+  }, []);
+
+  const reloadSpecialists = useCallback(async () => {
+    try {
+      setSpecialists(await fetchSpecialists());
+      setSpecialistsError(null);
+    } catch (e) {
+      setSpecialistsError(friendlyError(e));
+    } finally {
+      setSpecialistsLoading(false);
+    }
+  }, []);
+
+  const reloadRequests = useCallback(async () => {
+    if (!user) return setRequests([]);
+    try {
+      setRequests(await fetchMyRequests());
+    } catch (e) {
+      notify(friendlyError(e), 'warn');
+    }
+  }, [user, notify]);
+
+  useEffect(() => {
+    void reloadSpecialists();
+  }, [reloadSpecialists, profile?.isIdentityVerified]);
+
+  useEffect(() => {
+    if (!profile) {
+      setRequests([]);
+      return;
+    }
+    void reloadRequests();
+    const t = window.setInterval(() => void reloadRequests(), 45000);
+    return () => window.clearInterval(t);
+  }, [profile, reloadRequests]);
+
+  useEffect(() => {
+    const target = currentView === 'profile' && selectedId ? `#/profile/${encodeURIComponent(selectedId)}` : `#/${currentView}`;
+    if (window.location.hash !== target) window.history.pushState(null, '', target);
+  }, [currentView, selectedId]);
+
+  useEffect(() => {
+    const onPop = () => {
+      const { view, id } = readHash();
+      setCurrentView(view);
+      if (id) setSelectedId(id);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const go = useCallback((view: AppView) => {
+    setCurrentView(view);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const navigate = useCallback(
+    (view: AppView) => {
+      if (PROTECTED.includes(view) && !user) {
+        setAfterAuth(view);
+        setAuthMode('login');
+        return go('auth');
+      }
+      if (view === 'admin' && profile && profile.role !== 'admin') return go('dashboard');
+      go(view);
+    },
+    [user, profile, go]
   );
 
-  // Toast notification state
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // Tras iniciar sesión, llevar al usuario a su destino según rol.
+  useEffect(() => {
+    if (currentView !== 'auth' || !profile) return;
+    const allowed = (v: AppView) =>
+      v === 'onboarding' ? profile.role === 'specialist' : v === 'admin' ? profile.role === 'admin' : v === 'dashboard' ? profile.role !== 'admin' : true;
+    const target: AppView =
+      afterAuth && allowed(afterAuth)
+        ? afterAuth
+        : profile.role === 'admin'
+          ? 'admin'
+          : profile.role === 'specialist' && !profile.isIdentityVerified
+            ? 'onboarding'
+            : 'dashboard';
+    setAfterAuth(null);
+    go(target);
+  }, [currentView, profile, afterAuth, go]);
 
-  const triggerToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 4000);
+  // Si una vista protegida queda sin sesión (cierre de sesión), volver al inicio.
+  useEffect(() => {
+    if (!loading && !user && PROTECTED.includes(currentView)) go('landing');
+  }, [loading, user, currentView, go]);
+
+  const selected = useMemo(() => specialists.find((s) => s.id === selectedId) ?? null, [specialists, selectedId]);
+
+  const openProfile = (s: Specialist) => {
+    setSelectedId(s.id);
+    go('profile');
   };
 
-  const appendAuditLog = (
-    entry: Omit<SecurityAuditLogEntry, 'id' | 'timestamp' | 'queryDurationMs'> & {
-      queryDurationMs?: number;
+  const openRequest = (s: Specialist | null) => {
+    if (!user || !profile) {
+      setAfterAuth(null);
+      setAuthMode('login');
+      notify('Inicia sesión o crea una cuenta para solicitar un servicio.', 'warn');
+      return go('auth');
     }
-  ) => {
-    const log = createAuditLogEntry(entry);
-    setAuditLogs((prev) => [log, ...prev]);
-  };
-
-  const handleSelectDemoMode = (mode: QuickDemoModeId) => {
-    setActiveDemoMode(mode);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-
-    if (mode === 'public_visitor') {
-      setCurrentView('landing');
-      triggerToast('Modo Demo: Vista Pública (Visitante) activa.');
-    } else if (mode === 'client_session') {
-      setSession((prev) =>
-        createSecureSessionState(
-          'client-uid-01',
-          'cliente.demo@oficiolink.mx',
-          'Ing. Carlos Alberto Méndez (Cliente)',
-          'client',
-          prev.refreshTokenGeneration
-        )
-      );
-      setDashboardMode('cliente');
-      setCurrentView('dashboard');
-      triggerToast(
-        'Modo Demo: Sesión de Cliente activa (Aprueba cotizaciones o emite reseñas verificadas).'
-      );
-    } else if (mode === 'specialist_session') {
-      setSession((prev) =>
-        createSecureSessionState(
-          'esp-1',
-          'roberto.mendoza@oficiolink.mx',
-          'Ing. Téc. Roberto Mendoza Morales',
-          'specialist',
-          prev.refreshTokenGeneration
-        )
-      );
-      setDashboardMode('especialista');
-      setCurrentView('dashboard');
-      triggerToast(
-        'Modo Demo: Sesión de Especialista Verificado activa (Gestiona solicitudes y portafolio).'
-      );
-    } else if (mode === 'onboarding_wizard') {
-      setCurrentView('onboarding');
-      triggerToast(
-        'Modo Demo: Flujo de Registro y Verificación de Identidad (INE + Biométrico) en 4 pasos.'
-      );
-    } else if (mode === 'security_lab') {
-      setCurrentView('security');
-      triggerToast(
-        'Modo Demo: Centro de Ciberseguridad (20 Controles AppSec & Monitor PostgreSQL).'
-      );
+    if (profile.role !== 'client') {
+      return notify('Solo las cuentas de cliente pueden solicitar servicios.', 'warn');
     }
+    setModalTarget(s);
+    setRequestModalOpen(true);
   };
 
-  const handleResetSeed = () => {
-    const fresh = resetLocalDatabaseToDefaultSeed();
-    setSpecialists(fresh.specialists);
-    setSelectedSpecialist(fresh.specialists[0]);
-    setServiceRequests(fresh.requests);
-    setAuditLogs(fresh.auditLogs);
-    triggerToast(
-      `Base de Datos Local restablecida con los ${fresh.specialists.length} especialistas verificados de México.`
-    );
-  };
-
-  const handleExploreWithFilters = (
-    trade: TradeCategoryId,
-    city: string,
-    query: string
-  ) => {
+  const exploreWith = (trade: TradeCategoryId, city: string, query: string) => {
     setExplorerTrade(trade);
     setExplorerCity(city);
     setExplorerQuery(query);
-    setCurrentView('explorer');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    go('explorer');
   };
 
-  const handleSelectSpecialist = (specialist: Specialist) => {
-    setSelectedSpecialist(specialist);
-    setCurrentView('profile');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const handleSignOut = async () => {
+    await signOut();
+    setRequests([]);
+    go('landing');
+    notify('Cerraste sesión.');
   };
 
-  const handleOpenRequestForSpecialist = (specialist: Specialist) => {
-    setModalTargetSpecialist(specialist);
-    setRequestModalOpen(true);
+  const registerSpecialist = () => {
+    setAuthMode('register');
+    setAuthRole('specialist');
+    setAfterAuth('onboarding');
+    go('auth');
   };
 
-  const handleOpenQuickRequest = () => {
-    setModalTargetSpecialist(null);
-    setRequestModalOpen(true);
-  };
+  const categories = useMemo(
+    () => TRADE_CATEGORIES.map((c) => ({ ...c, specialistsCount: specialists.filter((s) => s.primaryTrade === c.id).length })),
+    [specialists]
+  );
 
-  const handleCreateServiceRequest = (newRequest: ServiceRequest) => {
-    assertServerAuthenticated(session);
-    setServiceRequests((prev) => [newRequest, ...prev]);
-    setRequestModalOpen(false);
-    setCurrentView('dashboard');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-
-    appendAuditLog({
-      actorUserId: session.userId,
-      eventType: 'SERVICE_REQUEST_INSERTED',
-      severity: 'INFO',
-      targetTable: 'service_requests',
-      targetRecordId: newRequest.folio,
-      controlReference: 'Controles #5, #6, #12, #14 y #15',
-      details: `Solicitud #${newRequest.folio} creada con dirección y teléfono cifrados en AES-256.`,
-    });
-
-    triggerToast(
-      `Solicitud #${newRequest.folio} cifrada (AES-256) y enviada a ${newRequest.specialistName}.`
-    );
-  };
-
-  const handleUpdateRequestStatus = (
-    requestId: string,
-    newStatus: ServiceRequestStatus,
-    quotedAmount?: number,
-    quoteNotes?: string
-  ) => {
-    assertServerAuthenticated(session);
-    setServiceRequests((prev) =>
-      prev.map((req) =>
-        req.id === requestId
-          ? {
-              ...req,
-              status: newStatus,
-              quotedAmountMXN: quotedAmount ?? req.quotedAmountMXN,
-              quoteNotes: quoteNotes ?? req.quoteNotes,
-            }
-          : req
-      )
-    );
-
-    appendAuditLog({
-      actorUserId: session.userId,
-      eventType: `SERVICE_REQUEST_${newStatus.toUpperCase()}`,
-      severity: 'INFO',
-      targetTable: 'service_requests',
-      targetRecordId: requestId,
-      controlReference: 'Controles #6 & #7 (JWT + Anti-IDOR)',
-      details: `Estado de orden actualizado a [${newStatus}] por auth.uid() = ${session.userId}.`,
-    });
-
-    triggerToast(`Estado de la solicitud actualizado a: ${newStatus.toUpperCase()}`);
-  };
-
-  const handleAddPortfolioProject = (
-    specialistId: string,
-    project: PortfolioProject
-  ) => {
-    assertServerAuthenticated(session);
-    setSpecialists((prev) =>
-      prev.map((sp) =>
-        sp.id === specialistId
-          ? { ...sp, portfolio: [project, ...sp.portfolio] }
-          : sp
-      )
-    );
-    if (selectedSpecialist.id === specialistId) {
-      setSelectedSpecialist((prev) => ({
-        ...prev,
-        portfolio: [project, ...prev.portfolio],
-      }));
-    }
-
-    appendAuditLog({
-      actorUserId: session.userId,
-      eventType: 'PORTFOLIO_PROJECT_CREATED',
-      severity: 'INFO',
-      targetTable: 'portfolio_projects',
-      targetRecordId: project.id,
-      controlReference: 'Controles #15 & #16 (XSS + Bucket Público)',
-      details: `Proyecto "${project.title}" sanitizado y añadido al CV Visual.`,
-    });
-
-    triggerToast('Nuevo proyecto "Antes y Después" añadido al Portafolio Visual.');
-  };
-
-  const handleAddVerifiedReview = (
-    specialistId: string,
-    requestId: string,
-    review: VerifiedReview
-  ) => {
-    assertServerAuthenticated(session);
-    setServiceRequests((prev) =>
-      prev.map((r) => (r.id === requestId ? { ...r, reviewed: true } : r))
-    );
-
-    setSpecialists((prev) =>
-      prev.map((sp) => {
-        if (sp.id !== specialistId) return sp;
-        const updatedReviews = [review, ...sp.reviews];
-        return {
-          ...sp,
-          reviewsCount: sp.reviewsCount + 1,
-          completedJobs: sp.completedJobs + 1,
-          reviews: updatedReviews,
-        };
-      })
-    );
-
-    if (selectedSpecialist.id === specialistId) {
-      setSelectedSpecialist((prev) => ({
-        ...prev,
-        reviewsCount: prev.reviewsCount + 1,
-        completedJobs: prev.completedJobs + 1,
-        reviews: [review, ...prev.reviews],
-      }));
-    }
-
-    appendAuditLog({
-      actorUserId: session.userId,
-      eventType: 'VERIFIED_REVIEW_COMMITTED',
-      severity: 'INFO',
-      targetTable: 'verified_reviews',
-      targetRecordId: review.verifiedServiceId,
-      controlReference: 'Controles #4, #8, #14 y #15',
-      details: `Reseña verificada (${review.overallRating}★) vinculada a servicio concluido #${review.verifiedServiceId}.`,
-    });
-
-    triggerToast(
-      `¡Reseña Verificada publicada! Se actualizó automáticamente el promedio en PostgreSQL.`
-    );
-  };
-
-  const handleCompleteOnboarding = (newSpecialist: Specialist) => {
-    assertServerAuthenticated(session);
-    setSpecialists((prev) => [newSpecialist, ...prev]);
-    setSelectedSpecialist(newSpecialist);
-    setCurrentView('profile');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-
-    appendAuditLog({
-      actorUserId: newSpecialist.id,
-      eventType: 'IDENTITY_VERIFICATION_APPROVED',
-      severity: 'CRITICAL',
-      targetTable: 'identity_verifications',
-      targetRecordId: newSpecialist.verificationDetails.badgeCode,
-      controlReference: 'Controles #5, #12, #14 y #16',
-      details: `INE + Biometría validados en bucket privado identity-docs. Folio: ${newSpecialist.verificationDetails.badgeCode}`,
-    });
-
-    triggerToast(
-      `¡Felicidades ${newSpecialist.name}! Tu Insignia de Identidad Verificada y CV Visual ya están activos.`
-    );
-  };
-
-  const handleRotateRefreshToken = () => {
-    setSession((prev) =>
-      createSecureSessionState(
-        prev.userId,
-        prev.email,
-        prev.fullName,
-        prev.role,
-        prev.refreshTokenGeneration + 1
-      )
-    );
-    appendAuditLog({
-      actorUserId: session.userId,
-      eventType: 'SESSION_REFRESH_TOKEN_ROTATED',
-      severity: 'INFO',
-      targetTable: 'auth.sessions',
-      targetRecordId: session.cookieName,
-      controlReference: 'Control #9 (Cookie __Host- & Rotation)',
-      details: `Refresh Token rotado a generación #${session.refreshTokenGeneration + 1}.`,
-    });
-    triggerToast('Cookie __Host-oficiolink_session y Refresh Token rotados con éxito.');
-  };
-
-  const handleSwitchSessionRole = (role: 'client' | 'specialist' | 'admin') => {
-    setSession((prev) =>
-      createSecureSessionState(
-        role === 'client' ? 'client-uid-01' : role === 'admin' ? 'admin-uid-00' : 'esp-1',
-        prev.email,
-        prev.fullName,
-        role,
-        prev.refreshTokenGeneration
-      )
-    );
-    appendAuditLog({
-      actorUserId: session.userId,
-      eventType: 'RLS_CONTEXT_SWITCHED',
-      severity: 'INFO',
-      targetTable: 'users_profiles',
-      targetRecordId: role,
-      controlReference: 'Controles #4 & #7 (RLS Context)',
-      details: `Contexto RLS cambiado al rol [${role}].`,
-    });
-  };
-
-  const pendingCount = serviceRequests.filter(
-    (r) => r.status === 'nueva' || r.status === 'cotizada'
-  ).length;
+  const pendingCount = !profile
+    ? 0
+    : requests.filter((r) => (profile.role === 'specialist' ? r.status === 'requested' : r.status === 'quoted')).length;
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      {/* Global Toast Notification */}
-      {toastMessage && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="ol-toast fixed bottom-4 right-4 z-50 max-w-sm bg-[#0F172A] text-white px-4 py-3 rounded-xl shadow-xl flex items-start gap-3"
-        >
-          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-          <p className="text-sm leading-snug">{toastMessage}</p>
+      {toast && (
+        <div role="status" aria-live="polite" className="ol-toast fixed bottom-4 right-4 z-50 max-w-sm bg-[#0F172A] text-white px-4 py-3 rounded-xl shadow-xl flex items-start gap-3">
+          {toast.kind === 'ok' ? <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" /> : <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />}
+          <p className="text-sm leading-snug">{toast.msg}</p>
         </div>
       )}
 
-      {/* Top Navigation */}
       <Navbar
         currentView={currentView}
-        onNavigate={setCurrentView}
+        profile={profile}
         pendingRequestsCount={pendingCount}
-        onOpenQuickRequest={handleOpenQuickRequest}
+        onNavigate={navigate}
+        onLogin={() => {
+          setAuthMode('login');
+          setAfterAuth(null);
+          go('auth');
+        }}
+        onRegisterSpecialist={registerSpecialist}
+        onOpenQuickRequest={() => openRequest(null)}
+        onSignOut={() => void handleSignOut()}
       />
 
-      {/* Main Active Screen */}
+      {profileError && user && !profile && (
+        <div role="alert" className="bg-red-50 text-[#B91C1C] text-sm px-4 py-3 text-center">{profileError}</div>
+      )}
+      {specialistsError && (
+        <div role="alert" className="bg-amber-50 text-amber-900 text-sm px-4 py-3 text-center">
+          No pudimos cargar el directorio: {specialistsError}{' '}
+          <button className="underline font-semibold" onClick={() => void reloadSpecialists()}>Reintentar</button>
+        </div>
+      )}
+
       <main className="flex-1">
         {currentView === 'landing' && (
           <LandingView
-            categories={TRADE_CATEGORIES}
+            categories={categories}
             specialists={specialists}
-            onExploreWithFilters={handleExploreWithFilters}
-            onSelectSpecialist={handleSelectSpecialist}
-            onRequestService={handleOpenRequestForSpecialist}
-            onNavigate={setCurrentView}
+            loading={specialistsLoading}
+            onExploreWithFilters={exploreWith}
+            onSelectSpecialist={openProfile}
+            onRequestService={openRequest}
+            onRegisterSpecialist={registerSpecialist}
           />
         )}
-
         {currentView === 'explorer' && (
           <ExplorerView
-            categories={TRADE_CATEGORIES}
+            categories={categories}
             specialists={specialists}
+            loading={specialistsLoading}
             initialTrade={explorerTrade}
             initialCity={explorerCity}
             initialQuery={explorerQuery}
-            onSelectSpecialist={handleSelectSpecialist}
-            onRequestService={handleOpenRequestForSpecialist}
+            onSelectSpecialist={openProfile}
+            onRequestService={openRequest}
           />
         )}
-
-        {currentView === 'profile' && (
-          <ProfileView
-            specialist={selectedSpecialist}
-            allSpecialists={specialists}
-            onSelectSpecialist={handleSelectSpecialist}
-            onRequestService={handleOpenRequestForSpecialist}
-            onBackToExplorer={() => setCurrentView('explorer')}
+        {currentView === 'profile' && selected && (
+          <ProfileView specialist={selected} allSpecialists={specialists} onSelectSpecialist={openProfile} onRequestService={openRequest} onBackToExplorer={() => go('explorer')} />
+        )}
+        {currentView === 'profile' && !selected && (
+          <div className="max-w-xl mx-auto px-4 py-20 text-center">
+            <p className="text-slate-600">Ese perfil ya no está disponible.</p>
+            <button className="mt-4 font-semibold text-[#E0212D] hover:underline" onClick={() => go('explorer')}>Volver a explorar</button>
+          </div>
+        )}
+        {currentView === 'auth' && (
+          <AuthView
+            key={`${authMode}-${authRole}`}
+            initialMode={authMode}
+            initialRole={authRole}
+            onAuthenticated={() => {
+              void refreshProfile();
+            }}
           />
         )}
-
-        {currentView === 'onboarding' && (
+        {currentView === 'onboarding' && profile && (
           <OnboardingView
+            profile={profile}
             categories={TRADE_CATEGORIES}
-            onCompleteOnboarding={handleCompleteOnboarding}
-            onExploreAsClient={() => setCurrentView('explorer')}
+            onNavigate={navigate}
+            onNotify={notify}
+            onProfileChanged={() => {
+              void refreshProfile();
+              void reloadSpecialists();
+            }}
           />
         )}
-
-        {currentView === 'dashboard' && (
+        {currentView === 'dashboard' && profile && profile.role !== 'admin' && (
           <DashboardView
-            requests={serviceRequests}
+            profile={profile}
+            requests={requests}
             specialists={specialists}
-            dashboardMode={dashboardMode}
-            onDashboardModeChange={setDashboardMode}
-            onUpdateRequestStatus={handleUpdateRequestStatus}
-            onAddPortfolioProject={handleAddPortfolioProject}
-            onAddVerifiedReview={handleAddVerifiedReview}
-            onOpenNewRequestModal={handleOpenQuickRequest}
-            onViewSpecialistProfile={handleSelectSpecialist}
+            onRefresh={async () => {
+              await reloadRequests();
+              await reloadSpecialists();
+            }}
+            onNotify={notify}
+            onNavigate={navigate}
+            onOpenNewRequest={() => openRequest(null)}
+            onViewSpecialist={openProfile}
           />
         )}
-
-        {currentView === 'security' && (
-          <SecurityView
-            session={session}
-            auditLogs={auditLogs}
-            onRotateRefreshToken={handleRotateRefreshToken}
-            onSwitchSessionRole={handleSwitchSessionRole}
-            onAddAuditLog={appendAuditLog}
-          />
+        {currentView === 'admin' && profile?.role === 'admin' && <AdminView onNotify={notify} />}
+        {currentView === 'security' && <SecurityView />}
+        {PROTECTED.includes(currentView) && user && !profile && !profileError && (
+          <p className="text-center py-24 text-slate-500">Cargando tu cuenta…</p>
         )}
       </main>
 
-      {/* Service Request Modal */}
-      <ServiceRequestModal
-        isOpen={requestModalOpen}
-        onClose={() => setRequestModalOpen(false)}
-        selectedSpecialist={modalTargetSpecialist}
-        allSpecialists={specialists}
-        onSubmitRequest={handleCreateServiceRequest}
-      />
+      {profile && (
+        <ServiceRequestModal
+          isOpen={requestModalOpen}
+          userId={profile.id}
+          onClose={() => setRequestModalOpen(false)}
+          selectedSpecialist={modalTarget}
+          allSpecialists={specialists}
+          onCreated={(folio, name) => {
+            setRequestModalOpen(false);
+            void reloadRequests();
+            go('dashboard');
+            notify(`Solicitud ${folio} enviada a ${name}.`);
+          }}
+        />
+      )}
 
-      {/* Discrete Floating Demo Mode Switcher */}
-      <DemoFloatingBar
-        activeDemoMode={activeDemoMode}
-        currentView={currentView}
-        specialistsCount={specialists.length}
-        requestsCount={serviceRequests.length}
-        onSelectDemoMode={handleSelectDemoMode}
-        onResetSeed={handleResetSeed}
-      />
-
-      {/* Footer */}
-      <Footer onNavigate={setCurrentView} />
+      <Footer onNavigate={navigate} />
     </div>
   );
 }
+
 export default App;

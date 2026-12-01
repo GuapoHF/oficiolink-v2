@@ -104,26 +104,24 @@ export interface Specialist {
 }
 
 export type ServiceRequestStatus =
-  | 'nueva'
-  | 'cotizada'
-  | 'en_progreso'
-  | 'finalizada';
+  | 'requested'
+  | 'quoted'
+  | 'in_progress'
+  | 'completed'
+  | 'cancelled';
 
 export type UrgencyLevel = 'emergencia_hoy' | 'proximos_dias' | 'programado';
 
 export interface ServiceRequest {
   id: string;
   folio: string;
-  clientId?: string;
+  clientId: string;
   specialistId: string;
+  clientName: string;
   specialistName: string;
   specialistTrade: string;
-  specialistAvatar: string;
-  clientName: string;
-  clientPhone: string;
-  clientPhoneEncrypted?: string;
+  specialistAvatar?: string;
   clientZone: string;
-  addressEncrypted?: string;
   problemTitle: string;
   problemDescription: string;
   urgency: UrgencyLevel;
@@ -132,44 +130,55 @@ export interface ServiceRequest {
   quotedAmountMXN?: number;
   quoteNotes?: string;
   warrantyDays?: number;
+  /** Rutas dentro del bucket privado `request-photos` */
+  issuePhotos: string[];
   status: ServiceRequestStatus;
   createdAt: string;
-  issuePhotos: string[];
-  reviewed?: boolean;
+  completedAt?: string;
+  reviewed: boolean;
 }
 
-export type AuditSeverity = 'INFO' | 'WARN' | 'CRITICAL';
+export type UserRole = 'client' | 'specialist' | 'admin';
 
-export interface SecurityAuditLogEntry {
+export interface UserProfile {
   id: string;
-  timestamp: string;
-  actorUserId: string;
-  eventType: string;
-  severity: AuditSeverity;
-  targetTable: string;
-  targetRecordId: string;
-  queryDurationMs: number;
-  controlReference: string;
-  details: string;
+  fullName: string;
+  role: UserRole;
+  city: string;
+  avatarUrl?: string;
+  isIdentityVerified: boolean;
+  email: string;
 }
 
-export interface AuthSessionState {
-  isAuthenticated: boolean;
-  userId: string;
-  email: string;
+export type IdentityStatus = 'none' | 'pending' | 'approved' | 'rejected';
+
+export interface IdentityState {
+  status: IdentityStatus;
+  rejectionReason?: string;
+  badgeCode?: string;
+}
+
+export interface IdentityReviewItem {
+  id: string;
+  specialistId: string;
   fullName: string;
-  role: 'client' | 'specialist' | 'admin';
-  cookieName: string;
-  cookieFlags: string;
-  jwtTokenPreview: string;
-  refreshTokenGeneration: number;
-  expiresAt: string;
+  city: string;
+  badgeCode: string;
+  curp: string;
+  claveElector: string;
+  validationHash: string;
+  createdAt: string;
+  frontPath: string;
+  backPath: string;
+  selfiePath: string;
 }
 
 export type AppView =
   | 'landing'
   | 'explorer'
   | 'profile'
+  | 'auth'
   | 'onboarding'
   | 'dashboard'
+  | 'admin'
   | 'security';

@@ -659,6 +659,30 @@ CREATE TRIGGER trg_count_completed_job
 -- Reseñas: el comentario es texto plano; el cliente no puede reseñar dos veces (UNIQUE ya existente)
 REVOKE UPDATE ON public.verified_reviews FROM anon, authenticated;
 
+-- La identidad del cliente que reseña no se expone en la tabla; solo en la vista con nombre abreviado
+REVOKE SELECT ON public.verified_reviews FROM anon, authenticated;
+GRANT SELECT (id, service_request_id, specialist_id, punctuality_score, quality_score, cleanliness_score,
+              fair_price_score, overall_rating, comment_sanitized, created_at)
+  ON public.verified_reviews TO anon, authenticated;
+
+DROP VIEW IF EXISTS public.v_public_reviews;
+CREATE VIEW public.v_public_reviews AS
+SELECT
+  vr.id,
+  vr.specialist_id,
+  split_part(btrim(up.full_name), ' ', 1)
+    || COALESCE(' ' || left(NULLIF(split_part(btrim(up.full_name), ' ', 2), ''), 1) || '.', '') AS client_display_name,
+  sr.client_zone_public AS client_zone,
+  sr.problem_title AS service_title,
+  sr.folio,
+  vr.punctuality_score, vr.quality_score, vr.cleanliness_score, vr.fair_price_score,
+  vr.overall_rating, vr.comment_sanitized, vr.created_at
+FROM public.verified_reviews vr
+JOIN public.users_profiles up ON up.id = vr.client_id
+JOIN public.service_requests sr ON sr.id = vr.service_request_id
+WHERE EXISTS (SELECT 1 FROM public.users_profiles s WHERE s.id = vr.specialist_id AND s.is_identity_verified);
+GRANT SELECT ON public.v_public_reviews TO anon, authenticated;
+
 -- =============================================================================
 -- 6. STORAGE: fotos del problema (privado) + endurecimiento de políticas
 -- =============================================================================
@@ -735,3 +759,48 @@ REVOKE ALL ON FUNCTION public.fn_count_completed_job() FROM PUBLIC, anon, authen
 REVOKE ALL ON FUNCTION public.fn_recalculate_specialist_reputation() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.fn_audit_critical_table_changes() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.fn_block_audit_mutation() FROM PUBLIC, anon, authenticated;
+
+-- =============================================================================
+-- 8. LECTURAS PARA LA APLICACIÓN
+-- =============================================================================
+-- Folio público de verificación (sin datos personales)
+DROP VIEW IF EXISTS public.v_public_verified_badges;
+CREATE VIEW public.v_public_verified_badges AS
+SELECT iv.specialist_id, iv.badge_code, iv.reviewed_at
+FROM public.identity_verifications iv
+WHERE iv.status = 'approved';
+GRANT SELECT ON public.v_public_verified_badges TO anon, authenticated;
+
+-- Mis solicitudes (como cliente o especialista) con nombre de la contraparte abreviado
+CREATE OR REPLACE FUNCTION public.list_my_requests()
+RETURNS TABLE (
+  id UUID, folio TEXT, client_id UUID, specialist_id UUID, problem_title TEXT, problem_description TEXT,
+  urgency public.urgency_level, client_zone TEXT, suggested_date TEXT, estimated_budget_mxn NUMERIC,
+  quoted_amount_mxn NUMERIC, quote_notes TEXT, warranty_days SMALLINT, issue_photos TEXT[],
+  status public.service_request_status, created_at TIMESTAMPTZ, completed_at TIMESTAMPTZ, reviewed BOOLEAN,
+  client_name TEXT, specialist_name TEXT, specialist_trade TEXT, specialist_avatar TEXT
+)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT sr.id, sr.folio::TEXT, sr.client_id, sr.specialist_id, sr.problem_title::TEXT, sr.problem_description,
+         sr.urgency, sr.client_zone_public::TEXT, sr.suggested_date::TEXT, sr.estimated_budget_mxn,
+         sr.quoted_amount_mxn, sr.quote_notes, sr.warranty_days, sr.issue_photos, sr.status, sr.created_at,
+         sr.completed_at,
+         EXISTS (SELECT 1 FROM public.verified_reviews vr WHERE vr.service_request_id = sr.id),
+         split_part(btrim(cu.full_name), ' ', 1)
+           || COALESCE(' ' || left(NULLIF(split_part(btrim(cu.full_name), ' ', 2), ''), 1) || '.', ''),
+         su.full_name::TEXT,
+         COALESCE((SELECT tc.short_name FROM public.specialist_trades st
+                     JOIN public.trade_categories tc ON tc.id = st.trade_category_id
+                    WHERE st.specialist_id = su.id ORDER BY st.is_primary DESC LIMIT 1), 'Especialista')::TEXT,
+         su.avatar_url
+    FROM public.service_requests sr
+    JOIN public.users_profiles cu ON cu.id = sr.client_id
+    JOIN public.users_profiles su ON su.id = sr.specialist_id
+   WHERE auth.uid() IS NOT NULL AND (sr.client_id = auth.uid() OR sr.specialist_id = auth.uid())
+   ORDER BY sr.created_at DESC;
+$$;
+REVOKE ALL ON FUNCTION public.list_my_requests() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.list_my_requests() TO authenticated;

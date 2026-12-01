@@ -50,10 +50,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   };
 
   const checks: [string, boolean][] = [
-    ['Identificación oficial (INE)', sp.verificationDetails.ineVerified],
-    ['Selfie biométrica', sp.verificationDetails.biometricSelfie],
-    ['Comprobante de domicilio', sp.verificationDetails.addressVerified],
-    ['Antecedentes revisados', sp.verificationDetails.backgroundCheck],
+    ['INE revisada por nuestro equipo', sp.verificationDetails.ineVerified],
+    ['Selfie comparada con la INE', sp.verificationDetails.biometricSelfie],
   ];
 
   const tabs: { id: Tab; label: string }[] = [
@@ -108,7 +106,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </Button>
               </div>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-sm text-slate-600">
-                <Rating value={sp.rating} count={sp.reviewsCount} />
+                {sp.reviewsCount > 0 ? <Rating value={sp.rating} count={sp.reviewsCount} /> : <span>Nuevo en OficioLink</span>}
                 <span className="inline-flex items-center gap-1"><MapPin className="w-4 h-4" />{sp.city}</span>
                 <span className="inline-flex items-center gap-1"><Clock className="w-4 h-4" />Responde en {sp.responseTime}</span>
               </div>
@@ -168,7 +166,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       ))}
                     </ul>
                     <p className="mt-4 text-xs text-slate-500">
-                      Folio {sp.verificationDetails.badgeCode} · desde {sp.verificationDetails.verifiedSince}
+                      {sp.verificationDetails.badgeCode && <>Folio {sp.verificationDetails.badgeCode}</>}{sp.verificationDetails.verifiedSince && <> · desde {sp.verificationDetails.verifiedSince}</>}
                     </p>
                   </Card>
                   <Card className="p-6">

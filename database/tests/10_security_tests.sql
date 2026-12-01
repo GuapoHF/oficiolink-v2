@@ -384,6 +384,15 @@ SELECT t.eq('la reputación se calculó en servidor (4.50)',
 SELECT t.eq('total_reviews = 1',
   $q$SELECT total_reviews::TEXT FROM public.users_profiles WHERE id = '33333333-3333-3333-3333-333333333333'$q$, '1');
 
+BEGIN;
+SELECT t.as_anon();
+SELECT t.eq('las reseñas públicas muestran nombre abreviado',
+  $q$SELECT client_display_name FROM public.v_public_reviews$q$, 'Cliente U.');
+SELECT t.denied('anon no puede leer client_id de las reseñas',
+  $q$SELECT client_id FROM public.verified_reviews$q$, 'permission denied');
+SELECT t.reset();
+COMMIT;
+
 -- Reseña sobre una solicitud NO completada
 BEGIN;
 SELECT t.as_user(:c1);
@@ -401,6 +410,24 @@ SELECT t.ok('el cliente puede cancelar una solicitud pendiente',
   format($q$SELECT public.transition_service_request(%L, 'cancelled')$q$, :'req2'));
 SELECT t.denied('una solicitud cancelada no avanza',
   format($q$SELECT public.transition_service_request(%L, 'in_progress')$q$, :'req2'), 'INVALID_TRANSITION');
+SELECT t.reset();
+COMMIT;
+
+BEGIN;
+SELECT t.as_user(:c1);
+SELECT t.rows('list_my_requests devuelve solo mis solicitudes (cliente)', $q$SELECT id FROM public.list_my_requests()$q$, 2);
+SELECT t.eq('el cliente ve el nombre del especialista', $q$SELECT specialist_name FROM public.list_my_requests() LIMIT 1$q$, 'Roberto Especialista');
+SELECT t.reset();
+SELECT t.as_user(:s1);
+SELECT t.rows('list_my_requests (especialista)', $q$SELECT id FROM public.list_my_requests()$q$, 2);
+SELECT t.eq('el especialista ve al cliente abreviado', $q$SELECT client_name FROM public.list_my_requests() LIMIT 1$q$, 'Cliente U.');
+SELECT t.reset();
+SELECT t.as_user(:c2);
+SELECT t.rows('un tercero no ve solicitudes ajenas en list_my_requests', $q$SELECT id FROM public.list_my_requests()$q$, 0);
+SELECT t.reset();
+SELECT t.as_anon();
+SELECT t.denied('anon no puede ejecutar list_my_requests', $q$SELECT * FROM public.list_my_requests()$q$, 'permission denied');
+SELECT t.rows('folio público visible solo si aprobado', $q$SELECT specialist_id FROM public.v_public_verified_badges$q$, 1);
 SELECT t.reset();
 COMMIT;
 

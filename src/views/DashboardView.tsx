@@ -1,20 +1,5 @@
 import React, { useState } from 'react';
-import {
-  ShieldCheck,
-  CheckCircle2,
-  Clock,
-  Plus,
-  Wrench,
-  Star,
-  FileText,
-  ArrowRight,
-  Camera,
-  Sparkles,
-  DollarSign,
-  Eye,
-  UserCheck,
-  AlertCircle,
-} from 'lucide-react';
+import { Plus, Star, Camera, Clock, MapPin, Calendar, CheckCircle2, Inbox } from 'lucide-react';
 import {
   ServiceRequest,
   ServiceRequestStatus,
@@ -24,6 +9,7 @@ import {
 } from '../types/oficiolink';
 import { VerifiedReviewInputSchema } from '../security/validationSchemas';
 import { sanitizeUserText } from '../security/xssSanitizer';
+import { Avatar, Badge, Button, Card, Container, PageHeader, SafeImage, formatMXN } from '../components/ui';
 
 interface DashboardViewProps {
   requests: ServiceRequest[];
@@ -37,14 +23,26 @@ interface DashboardViewProps {
     quoteNotes?: string
   ) => void;
   onAddPortfolioProject: (specialistId: string, project: PortfolioProject) => void;
-  onAddVerifiedReview: (
-    specialistId: string,
-    requestId: string,
-    review: VerifiedReview
-  ) => void;
+  onAddVerifiedReview: (specialistId: string, requestId: string, review: VerifiedReview) => void;
   onOpenNewRequestModal: () => void;
   onViewSpecialistProfile: (specialist: Specialist) => void;
 }
+
+const STATUS: Record<ServiceRequestStatus, { label: string; tone: 'red' | 'blue' | 'dark' | 'green' }> = {
+  nueva: { label: 'Nueva', tone: 'red' },
+  cotizada: { label: 'Cotizada', tone: 'blue' },
+  en_progreso: { label: 'En progreso', tone: 'dark' },
+  finalizada: { label: 'Finalizada', tone: 'green' },
+};
+
+const URGENCY: Record<string, string> = {
+  emergencia_hoy: 'Urgente hoy',
+  proximos_dias: 'Próximos días',
+  programado: 'Programado',
+};
+
+const input =
+  'w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:border-[#FF2E3A] focus:outline-none';
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   requests,
@@ -57,733 +55,340 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenNewRequestModal,
   onViewSpecialistProfile,
 }) => {
-  const [statusFilter, setStatusFilter] = useState<'todas' | ServiceRequestStatus>('todas');
+  const [filter, setFilter] = useState<'todas' | ServiceRequestStatus>('todas');
 
-  // Quote Form state for a specific request
-  const [quotingRequestId, setQuotingRequestId] = useState<string | null>(null);
-  const [quoteAmountInput, setQuoteAmountInput] = useState<number>(3200);
-  const [quoteNotesInput, setQuoteNotesInput] = useState<string>(
-    'Incluye mano de obra certificada, revisión con equipo de diagnóstico, insumos de norma y póliza de garantía escrita por 365 días.'
+  const [quotingId, setQuotingId] = useState<string | null>(null);
+  const [quoteAmount, setQuoteAmount] = useState(3200);
+  const [quoteNotes, setQuoteNotes] = useState(
+    'Incluye mano de obra certificada, insumos de norma y garantía escrita por 365 días.'
   );
 
-  // Review Form state for a completed request (Client perspective)
-  const [reviewingRequestId, setReviewingRequestId] = useState<string | null>(null);
-  const [revComment, setRevComment] = useState<string>(
-    'Trabajo impecable, llegó puntual con gafete verificado y dejó toda la instalación funcionando al 100%.'
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const [revComment, setRevComment] = useState(
+    'Trabajo impecable, llegó puntual y dejó todo funcionando al 100%.'
   );
-  const [revPunctuality, setRevPunctuality] = useState<number>(5);
-  const [revQuality, setRevQuality] = useState<number>(5);
-  const [revCleanliness, setRevCleanliness] = useState<number>(5);
-  const [revFairPrice, setRevFairPrice] = useState<number>(5);
+  const [revScores, setRevScores] = useState({ punctuality: 5, quality: 5, cleanliness: 5, fairPrice: 5 });
 
-  // Quick Add Portfolio Form state
-  const [showAddPortfolio, setShowAddPortfolio] = useState<boolean>(false);
-  const [newProjTitle, setNewProjTitle] = useState<string>(
-    'Sustitución de Interruptor General y Tierra Física Residencial'
-  );
-  const [newProjCost, setNewProjCost] = useState<number>(3900);
-  const [newProjDesc, setNewProjDesc] = useState<string>(
-    'Se instaló varilla Copperweld para puesta a tierra y se balancearon dos circuitos de cocina.'
-  );
-  const [portfolioSuccessBanner, setPortfolioSuccessBanner] = useState<boolean>(false);
+  const [showAddProject, setShowAddProject] = useState(false);
+  const [projTitle, setProjTitle] = useState('Sustitución de interruptor general y tierra física');
+  const [projCost, setProjCost] = useState(3900);
+  const [projDesc, setProjDesc] = useState('Se instaló varilla Copperweld y se balancearon dos circuitos de cocina.');
+  const [projOk, setProjOk] = useState(false);
 
-  const filteredRequests = requests.filter((r) =>
-    statusFilter === 'todas' ? true : r.status === statusFilter
-  );
+  const count = (s: ServiceRequestStatus) => requests.filter((r) => r.status === s).length;
+  const visible = requests.filter((r) => (filter === 'todas' ? true : r.status === filter));
+  const earned = requests
+    .filter((r) => r.status === 'finalizada')
+    .reduce((sum, r) => sum + (r.quotedAmountMXN ?? r.estimatedBudgetMXN), 0);
 
-  const countByStatus = (st: ServiceRequestStatus) =>
-    requests.filter((r) => r.status === st).length;
-
-  const handleSendQuote = (reqId: string) => {
-    onUpdateRequestStatus(
-      reqId,
-      'cotizada',
-      quoteAmountInput,
-      sanitizeUserText(quoteNotesInput)
-    );
-    setQuotingRequestId(null);
+  const sendQuote = (id: string) => {
+    onUpdateRequestStatus(id, 'cotizada', quoteAmount, sanitizeUserText(quoteNotes));
+    setQuotingId(null);
   };
 
-  const handlePublishQuickProject = (e: React.FormEvent) => {
+  const publishProject = (e: React.FormEvent) => {
     e.preventDefault();
-    const targetSpecialist = specialists[0];
-    const cleanTitle = sanitizeUserText(newProjTitle);
-    const cleanDesc = sanitizeUserText(newProjDesc);
-    const newProj: PortfolioProject = {
+    const sp = specialists[0];
+    const desc = sanitizeUserText(projDesc);
+    const proj: PortfolioProject = {
       id: `proj-dash-${Date.now()}`,
-      title: cleanTitle,
-      category: targetSpecialist.primaryTradeLabel,
-      location: `${targetSpecialist.city}`,
+      title: sanitizeUserText(projTitle),
+      category: sp.primaryTradeLabel,
+      location: sp.city,
       completedDate: 'Octubre 2026',
       duration: '1 jornada',
-      approxCostMXN: newProjCost,
-      description: cleanDesc,
+      approxCostMXN: projCost,
+      description: desc,
       technicalChallenge: 'Falla recurrente reportada mediante orden de servicio OficioLink.',
-      solutionApplied: cleanDesc,
-      materialsUsed: targetSpecialist.secondaryTrades.slice(0, 3),
-      beforeImage:
-        'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=900&q=80',
-      afterImage:
-        'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=900&q=80',
-      galleryImages: [
-        'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=900&q=80',
-      ],
+      solutionApplied: desc,
+      materialsUsed: sp.secondaryTrades.slice(0, 3),
+      beforeImage: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=900&q=80',
+      afterImage: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=900&q=80',
+      galleryImages: ['https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=900&q=80'],
     };
-
-    onAddPortfolioProject(targetSpecialist.id, newProj);
-    setShowAddPortfolio(false);
-    setPortfolioSuccessBanner(true);
-    setTimeout(() => setPortfolioSuccessBanner(false), 4000);
+    onAddPortfolioProject(sp.id, proj);
+    setShowAddProject(false);
+    setProjOk(true);
+    setTimeout(() => setProjOk(false), 4000);
   };
 
-  const handleSubmitClientReview = (req: ServiceRequest) => {
+  const submitReview = (req: ServiceRequest) => {
     const parsed = VerifiedReviewInputSchema.safeParse({
       serviceRequestId: req.id,
       specialistId: req.specialistId,
-      punctuality: revPunctuality,
-      quality: revQuality,
-      cleanliness: revCleanliness,
-      fairPrice: revFairPrice,
+      ...revScores,
       comment: revComment,
     });
-
-    const sanitizedComment = parsed.success
-      ? parsed.data.comment
-      : sanitizeUserText(revComment);
-
+    const comment = parsed.success ? parsed.data.comment : sanitizeUserText(revComment);
     const avg = Number(
-      ((revPunctuality + revQuality + revCleanliness + revFairPrice) / 4).toFixed(2)
+      ((revScores.punctuality + revScores.quality + revScores.cleanliness + revScores.fairPrice) / 4).toFixed(2)
     );
-    const newRev: VerifiedReview = {
+    onAddVerifiedReview(req.specialistId, req.id, {
       id: `rev-live-${Date.now()}`,
       clientName: req.clientName,
-      clientAvatar:
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=250&q=80',
+      clientAvatar: '',
       clientZone: req.clientZone,
       serviceTitle: req.problemTitle,
       date: 'Hace unos instantes',
       verifiedServiceId: req.folio,
       overallRating: avg,
-      metrics: {
-        punctuality: revPunctuality,
-        quality: revQuality,
-        cleanliness: revCleanliness,
-        fairPrice: revFairPrice,
-      },
-      comment: sanitizedComment,
-    };
-
-    onAddVerifiedReview(req.specialistId, req.id, newRev);
-    setReviewingRequestId(null);
+      metrics: { ...revScores },
+      comment,
+    });
+    setReviewingId(null);
   };
 
+  const tabs: { id: 'todas' | ServiceRequestStatus; label: string; n: number }[] = [
+    { id: 'todas', label: 'Todas', n: requests.length },
+    { id: 'nueva', label: 'Nuevas', n: count('nueva') },
+    { id: 'cotizada', label: 'Cotizadas', n: count('cotizada') },
+    { id: 'en_progreso', label: 'En progreso', n: count('en_progreso') },
+    { id: 'finalizada', label: 'Finalizadas', n: count('finalizada') },
+  ];
+
+  const stats =
+    dashboardMode === 'especialista'
+      ? [
+          { l: 'Ingresos cerrados', v: formatMXN(earned) },
+          { l: 'Por cotizar', v: String(count('nueva')) },
+          { l: 'En progreso', v: String(count('en_progreso')) },
+          { l: 'Finalizadas', v: String(count('finalizada')) },
+        ]
+      : [
+          { l: 'Solicitudes', v: String(requests.length) },
+          { l: 'Cotizaciones por revisar', v: String(count('cotizada')) },
+          { l: 'En progreso', v: String(count('en_progreso')) },
+          { l: 'Por calificar', v: String(requests.filter((r) => r.status === 'finalizada' && !r.reviewed).length) },
+        ];
+
+  const scoreLabels: [keyof typeof revScores, string][] = [
+    ['punctuality', 'Puntualidad'],
+    ['quality', 'Calidad'],
+    ['cleanliness', 'Limpieza'],
+    ['fairPrice', 'Precio justo'],
+  ];
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-20 space-y-8">
-      {/* Top Role Switcher Header in Glacier Blue (#DBF6FF) */}
-      <div className="rounded-3xl bg-[#DBF6FF] p-6 sm:p-8 border border-[#0F172A]/10">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF2E3A] text-[#DBF6FF] text-xs font-extrabold uppercase">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Centro de Operaciones En Vivo
-            </span>
-            <h1 className="font-display font-extrabold text-2xl sm:text-4xl text-[#0F172A] mt-2">
-              {dashboardMode === 'especialista'
-                ? 'Panel del Especialista: Solicitudes y Portafolio'
-                : 'Panel del Cliente: Mis Servicios y Reseñas Verificadas'}
-            </h1>
-            <p className="text-sm text-[#475569] mt-1 font-medium">
-              {dashboardMode === 'especialista'
-                ? 'Cotiza solicitudes entrantes, cambia el estado de tus órdenes y alimenta tu CV Visual.'
-                : 'Revisa las cotizaciones de tus especialistas, aprueba presupuestos y califica servicios concluidos.'}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Switch between Worker & Client Dashboard */}
-            <div className="inline-flex p-1.5 rounded-2xl bg-[#FFFFFF] border border-[#E2E8F0]">
-              <button
-                type="button"
-                onClick={() => onDashboardModeChange('especialista')}
-                className={`px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-                  dashboardMode === 'especialista'
-                    ? 'bg-[#FF2E3A] text-[#DBF6FF] shadow-sm'
-                    : 'text-[#475569] hover:text-[#0F172A]'
-                }`}
-              >
-                Vista Especialista (Trabajador)
-              </button>
-              <button
-                type="button"
-                onClick={() => onDashboardModeChange('cliente')}
-                className={`px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-                  dashboardMode === 'cliente'
-                    ? 'bg-[#FF2E3A] text-[#DBF6FF] shadow-sm'
-                    : 'text-[#475569] hover:text-[#0F172A]'
-                }`}
-              >
-                Vista Cliente (Contratante)
-              </button>
-            </div>
-
-            <button
-              onClick={onOpenNewRequestModal}
-              className="inline-flex items-center gap-1.5 px-4 py-3 rounded-2xl bg-[#0F172A] text-[#DBF6FF] hover:bg-[#FF2E3A] font-extrabold text-xs transition-colors cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Nueva Solicitud de Servicio</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Bento KPI Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
-        <div className="rounded-3xl bg-[#FFFFFF] border-2 border-[#E2E8F0] p-5">
-          <span className="text-xs font-extrabold uppercase text-[#475569]">
-            Ingresos del Mes
-          </span>
-          <p className="font-display font-extrabold text-2xl text-[#0F172A] mt-1">
-            $38,450
-          </p>
-          <p className="text-xs text-[#FF2E3A] font-bold mt-1">+24% vs mes ant.</p>
-        </div>
-
-        <div className="rounded-3xl bg-[#FFFFFF] border-2 border-[#E2E8F0] p-5">
-          <span className="text-xs font-extrabold uppercase text-[#475569]">
-            Vistas al CV Visual
-          </span>
-          <p className="font-display font-extrabold text-2xl text-[#0F172A] mt-1">
-            1,420
-          </p>
-          <p className="text-xs text-[#475569] mt-1">Clientes en tu zona</p>
-        </div>
-
-        <div className="rounded-3xl bg-[#FFFFFF] border-2 border-[#E2E8F0] p-5">
-          <span className="text-xs font-extrabold uppercase text-[#475569]">
-            Nuevas por Cotizar
-          </span>
-          <p className="font-display font-extrabold text-2xl text-[#FF2E3A] mt-1">
-            {countByStatus('nueva')}
-          </p>
-          <p className="text-xs text-[#475569] mt-1">Respuesta rápida</p>
-        </div>
-
-        <div className="rounded-3xl bg-[#FFFFFF] border-2 border-[#E2E8F0] p-5">
-          <span className="text-xs font-extrabold uppercase text-[#475569]">
-            Cotizadas
-          </span>
-          <p className="font-display font-extrabold text-2xl text-[#0F172A] mt-1">
-            {countByStatus('cotizada')}
-          </p>
-          <p className="text-xs text-[#475569] mt-1">Presupuesto enviado</p>
-        </div>
-
-        <div className="rounded-3xl bg-[#DBF6FF] border border-[#FF2E3A]/20 p-5">
-          <span className="text-xs font-extrabold uppercase text-[#0F172A]">
-            En Progreso
-          </span>
-          <p className="font-display font-extrabold text-2xl text-[#FF2E3A] mt-1">
-            {countByStatus('en_progreso')}
-          </p>
-          <p className="text-xs text-[#0F172A] font-semibold mt-1">Garantía activa</p>
-        </div>
-
-        <div className="rounded-3xl bg-[#FF2E3A] text-[#DBF6FF] p-5 shadow-lg shadow-[#FF2E3A]/20">
-          <span className="text-xs font-extrabold uppercase text-[#DBF6FF]/90">
-            Finalizados
-          </span>
-          <p className="font-display font-extrabold text-2xl text-[#DBF6FF] mt-1">
-            {countByStatus('finalizada')}
-          </p>
-          <p className="text-xs text-[#DBF6FF]/90 mt-1">Reseña Verificada</p>
-        </div>
-      </div>
-
-      {/* SPECIALIST PORTFOLIO QUICK UPDATER */}
-      {dashboardMode === 'especialista' && (
-        <div className="rounded-3xl bg-[#F7FCFF] border-2 border-[#E2E8F0] p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-[#DBF6FF] text-[#FF2E3A] flex items-center justify-center shrink-0">
-                <Camera className="w-6 h-6" />
-              </div>
-              <div>
-                <h2 className="font-display font-extrabold text-lg text-[#0F172A]">
-                  Actualizador Rápido de Portafolio Visual (&ldquo;Antes y Después&rdquo;)
-                </h2>
-                <p className="text-xs text-[#475569]">
-                  ¿Terminaste un servicio hoy? Súbelo en 30 segundos al CV Visual de{' '}
-                  <strong className="text-[#0F172A]">{specialists[0]?.name}</strong>.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => onViewSpecialistProfile(specialists[0])}
-                className="px-4 py-2.5 rounded-xl bg-[#FFFFFF] text-[#0F172A] border border-[#E2E8F0] font-bold text-xs hover:bg-[#DBF6FF] cursor-pointer"
-              >
-                Ver Mi CV Visual
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowAddPortfolio(!showAddPortfolio)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#FF2E3A] text-[#DBF6FF] font-extrabold text-xs hover:bg-[#E0212D] cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>{showAddPortfolio ? 'Cerrar Formulario' : 'Subir Nuevo Proyecto'}</span>
-              </button>
-            </div>
-          </div>
-
-          {portfolioSuccessBanner && (
-            <div className="mt-4 p-4 rounded-2xl bg-[#DBF6FF] border border-[#FF2E3A] flex items-center justify-between">
-              <span className="text-xs font-extrabold text-[#0F172A] flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-[#FF2E3A]" />
-                ¡Proyecto agregado con éxito al Portafolio Visual del Especialista!
-              </span>
-              <button
-                onClick={() => onViewSpecialistProfile(specialists[0])}
-                className="px-3 py-1 rounded-lg bg-[#FF2E3A] text-[#DBF6FF] text-xs font-extrabold cursor-pointer"
-              >
-                Inspeccionar en el CV Visual →
-              </button>
-            </div>
-          )}
-
-          {showAddPortfolio && (
-            <form
-              onSubmit={handlePublishQuickProject}
-              className="mt-6 pt-6 border-t border-[#E2E8F0] grid grid-cols-1 md:grid-cols-12 gap-4 items-end"
-            >
-              <div className="md:col-span-5">
-                <label className="block text-xs font-extrabold uppercase text-[#475569] mb-1">
-                  Título del Proyecto Terminado
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newProjTitle}
-                  onChange={(e) => setNewProjTitle(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E8F0] text-xs font-bold text-[#0F172A]"
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-xs font-extrabold uppercase text-[#475569] mb-1">
-                  Costo (MXN)
-                </label>
-                <input
-                  type="number"
-                  required
-                  value={newProjCost}
-                  onChange={(e) => setNewProjCost(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E8F0] text-xs font-extrabold text-[#FF2E3A]"
-                />
-              </div>
-              <div className="md:col-span-3">
-                <label className="block text-xs font-extrabold uppercase text-[#475569] mb-1">
-                  Nota Técnica
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newProjDesc}
-                  onChange={(e) => setNewProjDesc(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E8F0] text-xs font-medium text-[#0F172A]"
-                />
-              </div>
-              <div className="md:col-span-2">
+    <Container className="py-10 ol-fade-up">
+      <PageHeader
+        title={dashboardMode === 'especialista' ? 'Panel del especialista' : 'Mis servicios'}
+        subtitle={
+          dashboardMode === 'especialista'
+            ? 'Cotiza solicitudes, actualiza el estado de tus órdenes y alimenta tu portafolio.'
+            : 'Revisa cotizaciones, aprueba presupuestos y califica servicios concluidos.'
+        }
+        actions={
+          <>
+            <div className="inline-flex rounded-xl bg-slate-200/70 p-1" role="tablist" aria-label="Vista">
+              {(['especialista', 'cliente'] as const).map((m) => (
                 <button
-                  type="submit"
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#FF2E3A] text-[#DBF6FF] font-extrabold text-xs hover:bg-[#E0212D] cursor-pointer"
+                  key={m}
+                  role="tab"
+                  aria-selected={dashboardMode === m}
+                  onClick={() => onDashboardModeChange(m)}
+                  className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${
+                    dashboardMode === m ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                  }`}
                 >
-                  Publicar en CV
+                  {m === 'especialista' ? 'Especialista' : 'Cliente'}
                 </button>
+              ))}
+            </div>
+            <Button onClick={onOpenNewRequestModal}>
+              <Plus className="w-4 h-4" /> Nueva solicitud
+            </Button>
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {stats.map((s) => (
+          <Card key={s.l} className="p-5">
+            <p className="text-sm text-slate-500">{s.l}</p>
+            <p className="font-display font-extrabold text-2xl text-slate-900 mt-1">{s.v}</p>
+          </Card>
+        ))}
+      </div>
+
+      {dashboardMode === 'especialista' && (
+        <Card className="mt-6 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="w-10 h-10 rounded-xl bg-[#DBF6FF] text-sky-800 flex items-center justify-center"><Camera className="w-5 h-5" /></span>
+              <div>
+                <p className="font-semibold text-slate-900">Actualiza tu portafolio</p>
+                <p className="text-sm text-slate-500">¿Terminaste un trabajo? Súbelo en 30 segundos.</p>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="secondary" size="sm" onClick={() => onViewSpecialistProfile(specialists[0])}>Ver mi perfil</Button>
+              <Button size="sm" onClick={() => setShowAddProject(!showAddProject)}>
+                <Plus className="w-4 h-4" /> Subir proyecto
+              </Button>
+            </div>
+          </div>
+          {projOk && (
+            <p className="mt-4 text-sm font-medium text-emerald-700 inline-flex items-center gap-2"><CheckCircle2 className="w-4 h-4" />Proyecto publicado en tu portafolio.</p>
+          )}
+          {showAddProject && (
+            <form onSubmit={publishProject} className="mt-5 pt-5 border-t border-slate-200 grid sm:grid-cols-2 gap-4">
+              <label className="text-sm font-medium text-slate-700 sm:col-span-2">Título
+                <input className={`${input} mt-1`} value={projTitle} onChange={(e) => setProjTitle(e.target.value)} required minLength={5} />
+              </label>
+              <label className="text-sm font-medium text-slate-700">Costo (MXN)
+                <input type="number" min={0} className={`${input} mt-1`} value={projCost} onChange={(e) => setProjCost(Number(e.target.value))} />
+              </label>
+              <label className="text-sm font-medium text-slate-700 sm:col-span-2">Descripción
+                <textarea rows={3} className={`${input} mt-1`} value={projDesc} onChange={(e) => setProjDesc(e.target.value)} required />
+              </label>
+              <div className="sm:col-span-2 flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={() => setShowAddProject(false)}>Cancelar</Button>
+                <Button type="submit">Publicar</Button>
               </div>
             </form>
           )}
-        </div>
+        </Card>
       )}
 
-      {/* FILTER TABS FOR SERVICE REQUESTS */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {[
-            { id: 'todas', label: `Todas (${requests.length})` },
-            { id: 'nueva', label: `Nuevas (${countByStatus('nueva')})` },
-            { id: 'cotizada', label: `Cotizadas (${countByStatus('cotizada')})` },
-            { id: 'en_progreso', label: `En Progreso (${countByStatus('en_progreso')})` },
-            { id: 'finalizada', label: `Finalizadas (${countByStatus('finalizada')})` },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setStatusFilter(tab.id as 'todas' | ServiceRequestStatus)}
-              className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-                statusFilter === tab.id
-                  ? 'bg-[#FF2E3A] text-[#DBF6FF] shadow-sm'
-                  : 'bg-[#F7FCFF] text-[#0F172A] border border-[#E2E8F0] hover:bg-[#DBF6FF]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+      {/* Pestañas de estado */}
+      <div className="mt-8 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Estado">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={filter === t.id}
+            onClick={() => setFilter(t.id)}
+            className={`shrink-0 px-4 py-2 rounded-full text-sm font-semibold border ${
+              filter === t.id ? 'bg-[#0F172A] text-white border-[#0F172A]' : 'bg-white text-slate-700 border-slate-300'
+            }`}
+          >
+            {t.label} <span className="opacity-60">{t.n}</span>
+          </button>
+        ))}
       </div>
 
-      {/* SERVICE REQUEST CARDS PIPELINE */}
-      <div className="space-y-5">
-        {filteredRequests.map((req) => {
-          const isQuotingThis = quotingRequestId === req.id;
-          const isReviewingThis = reviewingRequestId === req.id;
+      <div className="mt-6 space-y-4">
+        {visible.length === 0 && (
+          <Card className="p-12 text-center">
+            <Inbox className="w-10 h-10 text-slate-400 mx-auto" />
+            <p className="font-display font-bold text-lg text-slate-900 mt-3">No hay solicitudes aquí</p>
+            <p className="text-slate-600 mt-1">Cuando cambie el estado de una orden, aparecerá en su pestaña.</p>
+          </Card>
+        )}
 
-          const statusBadgeStyle = {
-            nueva: 'bg-[#FF2E3A] text-[#DBF6FF]',
-            cotizada: 'bg-[#DBF6FF] text-[#FF2E3A] border border-[#FF2E3A]/30',
-            en_progreso: 'bg-[#0F172A] text-[#DBF6FF]',
-            finalizada: 'bg-[#DBF6FF] text-[#0F172A]',
-          }[req.status];
-
-          const statusLabel = {
-            nueva: '1. Nueva Solicitud Recibida',
-            cotizada: '2. Cotización Formal Enviada',
-            en_progreso: '3. Servicio En Progreso',
-            finalizada: '4. Servicio Concluido y Auditado',
-          }[req.status];
-
+        {visible.map((req) => {
+          const st = STATUS[req.status];
+          const sp = specialists.find((s) => s.id === req.specialistId);
+          const isSpec = dashboardMode === 'especialista';
           return (
-            <div
-              key={req.id}
-              className="rounded-3xl bg-[#FFFFFF] border-2 border-[#E2E8F0] hover:border-[#FF2E3A]/60 transition-all p-6 shadow-sm space-y-5"
-            >
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E2E8F0] pb-4">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className={`px-3 py-1 rounded-full text-xs font-extrabold ${statusBadgeStyle}`}>
-                    {statusLabel}
-                  </span>
-                  <span className="font-mono text-xs font-bold text-[#475569]">
-                    Folio #{req.folio}
-                  </span>
-                  <span className="text-xs text-[#475569]">• {req.createdAt}</span>
-                  {req.urgency === 'emergencia_hoy' && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#FF2E3A]/15 text-[#FF2E3A] text-[11px] font-extrabold">
-                      ⚡ Urgencia Mismo Día
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <img
-                    src={req.specialistAvatar}
-                    alt={req.specialistName}
-                    className="w-9 h-9 rounded-xl object-cover border border-[#FF2E3A]"
-                  />
-                  <div className="text-xs">
-                    <p className="font-extrabold text-[#0F172A]">{req.specialistName}</p>
-                    <p className="text-[#475569]">{req.specialistTrade}</p>
+            <Card key={req.id} className="p-5 sm:p-6">
+              <div className="flex flex-col sm:flex-row gap-5">
+                <SafeImage
+                  src={req.issuePhotos[0]}
+                  alt={req.problemTitle}
+                  fallbackLabel="Foto del cliente"
+                  className="w-full sm:w-36 h-32 sm:h-28 rounded-xl shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={st.tone}>{st.label}</Badge>
+                    {req.urgency === 'emergencia_hoy' && <Badge tone="amber">{URGENCY[req.urgency]}</Badge>}
+                    <span className="text-xs text-slate-500">Folio {req.folio} · {req.createdAt}</span>
+                  </div>
+                  <h3 className="font-display font-bold text-lg text-slate-900 mt-2 leading-snug">{req.problemTitle}</h3>
+                  <p className="text-sm text-slate-600 mt-1 line-clamp-2">{req.problemDescription}</p>
+                  <div className="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-sm text-slate-600">
+                    <span className="inline-flex items-center gap-1.5"><MapPin className="w-4 h-4" />{req.clientZone}</span>
+                    <span className="inline-flex items-center gap-1.5"><Calendar className="w-4 h-4" />{req.suggestedDate}</span>
+                    <span className="inline-flex items-center gap-1.5"><Clock className="w-4 h-4" />{isSpec ? req.clientName : req.specialistName}</span>
                   </div>
                 </div>
-              </div>
-
-              {/* Main Body of Request */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                {/* Issue Photo */}
-                <div className="lg:col-span-3">
-                  <div className="relative h-36 rounded-2xl overflow-hidden border border-[#E2E8F0]">
-                    <img
-                      src={req.issuePhotos[0]}
-                      alt={req.problemTitle}
-                      className="w-full h-full object-cover"
-                    />
-                    <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-[#0F172A]/85 text-[#DBF6FF] text-[10px] font-bold">
-                      Foto enviada por cliente
-                    </span>
-                  </div>
-                </div>
-
-                {/* Details */}
-                <div className="lg:col-span-6 space-y-2.5">
-                  <h3 className="font-display font-extrabold text-lg text-[#0F172A]">
-                    {req.problemTitle}
-                  </h3>
-                  <p className="text-xs text-[#475569] leading-relaxed">
-                    {req.problemDescription}
-                  </p>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 text-xs">
-                    <div className="p-2.5 rounded-xl bg-[#F7FCFF] border border-[#E2E8F0]">
-                      <span className="text-[10px] font-bold uppercase text-[#475569] block">
-                        Cliente Verificado
-                      </span>
-                      <strong className="text-[#0F172A]">{req.clientName}</strong>
-                    </div>
-                    <div className="p-2.5 rounded-xl bg-[#F7FCFF] border border-[#E2E8F0]">
-                      <span className="text-[10px] font-bold uppercase text-[#475569] block">
-                        Ubicación / Zona
-                      </span>
-                      <strong className="text-[#0F172A] line-clamp-1">{req.clientZone}</strong>
-                    </div>
-                    <div className="p-2.5 rounded-xl bg-[#F7FCFF] border border-[#E2E8F0]">
-                      <span className="text-[10px] font-bold uppercase text-[#475569] block">
-                        Cita Sugerida
-                      </span>
-                      <strong className="text-[#FF2E3A]">{req.suggestedDate}</strong>
-                    </div>
-                  </div>
-
-                  {req.quotedAmountMXN && (
-                    <div className="p-3.5 rounded-2xl bg-[#DBF6FF] border border-[#FF2E3A]/20 mt-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-extrabold text-[#0F172A]">
-                          Cotización Formal OficioLink:
-                        </span>
-                        <span className="font-display font-extrabold text-base text-[#FF2E3A]">
-                          ${req.quotedAmountMXN.toLocaleString('es-MX')} MXN
-                        </span>
-                      </div>
-                      {req.quoteNotes && (
-                        <p className="text-xs text-[#0F172A]/80 mt-1">{req.quoteNotes}</p>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Action Column (Depends on Specialist vs Client Mode & Current Status) */}
-                <div className="lg:col-span-3 flex flex-col justify-between gap-3 bg-[#F7FCFF] p-4 rounded-2xl border border-[#E2E8F0]">
+                <div className="sm:w-52 shrink-0 sm:text-right flex sm:flex-col justify-between gap-3">
                   <div>
-                    <span className="text-[10px] font-extrabold uppercase text-[#475569] block">
-                      Presupuesto Estimado Cliente
-                    </span>
-                    <span className="font-display font-extrabold text-xl text-[#0F172A]">
-                      ${req.estimatedBudgetMXN.toLocaleString('es-MX')} MXN
-                    </span>
+                    <p className="text-xs text-slate-500">{req.quotedAmountMXN ? 'Cotización' : 'Presupuesto estimado'}</p>
+                    <p className="font-display font-extrabold text-xl text-slate-900">{formatMXN(req.quotedAmountMXN ?? req.estimatedBudgetMXN)}</p>
                   </div>
-
-                  {dashboardMode === 'especialista' ? (
-                    <div className="space-y-2">
-                      {req.status === 'nueva' && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setQuotingRequestId(req.id);
-                              setQuoteAmountInput(req.estimatedBudgetMXN);
-                            }}
-                            className="w-full py-2.5 px-3 rounded-xl bg-[#FF2E3A] text-[#DBF6FF] font-extrabold text-xs hover:bg-[#E0212D] transition-colors cursor-pointer"
-                          >
-                            Enviar Cotización Formal
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onUpdateRequestStatus(
-                                req.id,
-                                'en_progreso',
-                                req.estimatedBudgetMXN,
-                                'Presupuesto aceptado de forma directa.'
-                              )
-                            }
-                            className="w-full py-2 px-3 rounded-xl bg-[#DBF6FF] text-[#0F172A] font-bold text-xs hover:bg-[#0F172A] hover:text-white transition-colors cursor-pointer"
-                          >
-                            Aceptar e Iniciar Trabajo
-                          </button>
-                        </>
-                      )}
-
-                      {req.status === 'cotizada' && (
-                        <button
-                          type="button"
-                          onClick={() => onUpdateRequestStatus(req.id, 'en_progreso')}
-                          className="w-full py-2.5 px-3 rounded-xl bg-[#FF2E3A] text-[#DBF6FF] font-extrabold text-xs hover:bg-[#E0212D] cursor-pointer"
-                        >
-                          Pasar a &ldquo;En Progreso&rdquo; →
-                        </button>
-                      )}
-
-                      {req.status === 'en_progreso' && (
-                        <button
-                          type="button"
-                          onClick={() => onUpdateRequestStatus(req.id, 'finalizada')}
-                          className="w-full py-2.5 px-3 rounded-xl bg-[#FF2E3A] text-[#DBF6FF] font-extrabold text-xs hover:bg-[#E0212D] cursor-pointer"
-                        >
-                          ✓ Marcar como Finalizado
-                        </button>
-                      )}
-
-                      {req.status === 'finalizada' && (
-                        <div className="p-2.5 rounded-xl bg-[#DBF6FF] text-[#0F172A] text-xs font-extrabold text-center">
-                          ✓ Orden Cerrada con Éxito
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    /* CLIENT ACTIONS */
-                    <div className="space-y-2">
-                      {req.status === 'nueva' && (
-                        <div className="p-2.5 rounded-xl bg-[#DBF6FF] text-[#0F172A] text-xs font-bold text-center">
-                          Esperando cotización del especialista...
-                        </div>
-                      )}
-
-                      {req.status === 'cotizada' && (
-                        <button
-                          type="button"
-                          onClick={() => onUpdateRequestStatus(req.id, 'en_progreso')}
-                          className="w-full py-2.5 px-3 rounded-xl bg-[#FF2E3A] text-[#DBF6FF] font-extrabold text-xs hover:bg-[#E0212D] cursor-pointer"
-                        >
-                          Aceptar Cotización (${req.quotedAmountMXN?.toLocaleString('es-MX')})
-                        </button>
-                      )}
-
-                      {req.status === 'en_progreso' && (
-                        <button
-                          type="button"
-                          onClick={() => onUpdateRequestStatus(req.id, 'finalizada')}
-                          className="w-full py-2.5 px-3 rounded-xl bg-[#0F172A] text-[#DBF6FF] font-extrabold text-xs hover:bg-[#FF2E3A] cursor-pointer"
-                        >
-                          Confirmar Trabajo Terminado
-                        </button>
-                      )}
-
-                      {req.status === 'finalizada' && !req.reviewed && (
-                        <button
-                          type="button"
-                          onClick={() => setReviewingRequestId(req.id)}
-                          className="w-full py-2.5 px-3 rounded-xl bg-[#FF2E3A] text-[#DBF6FF] font-extrabold text-xs hover:bg-[#E0212D] cursor-pointer"
-                        >
-                          ★ Emitir Reseña Verificada
-                        </button>
-                      )}
-
-                      {req.status === 'finalizada' && req.reviewed && (
-                        <div className="p-2.5 rounded-xl bg-[#DBF6FF] text-[#FF2E3A] text-xs font-extrabold text-center">
-                          ★ Reseña Verificada Publicada
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  <div className="flex flex-col gap-2">
+                    {isSpec && req.status === 'nueva' && (
+                      <>
+                        <Button size="sm" onClick={() => { setQuotingId(req.id); setQuoteAmount(req.estimatedBudgetMXN); }}>Enviar cotización</Button>
+                        <Button size="sm" variant="secondary" onClick={() => onUpdateRequestStatus(req.id, 'en_progreso')}>Aceptar e iniciar</Button>
+                      </>
+                    )}
+                    {isSpec && req.status === 'cotizada' && (
+                      <Button size="sm" onClick={() => onUpdateRequestStatus(req.id, 'en_progreso')}>Pasar a en progreso</Button>
+                    )}
+                    {isSpec && req.status === 'en_progreso' && (
+                      <Button size="sm" onClick={() => onUpdateRequestStatus(req.id, 'finalizada')}>Marcar finalizada</Button>
+                    )}
+                    {!isSpec && req.status === 'nueva' && <p className="text-sm text-slate-500">Esperando cotización…</p>}
+                    {!isSpec && req.status === 'cotizada' && (
+                      <Button size="sm" onClick={() => onUpdateRequestStatus(req.id, 'en_progreso')}>Aprobar cotización</Button>
+                    )}
+                    {!isSpec && req.status === 'en_progreso' && (
+                      <Button size="sm" onClick={() => onUpdateRequestStatus(req.id, 'finalizada')}>Confirmar finalizado</Button>
+                    )}
+                    {!isSpec && req.status === 'finalizada' && !req.reviewed && (
+                      <Button size="sm" onClick={() => setReviewingId(req.id)}><Star className="w-4 h-4" />Calificar</Button>
+                    )}
+                    {req.status === 'finalizada' && (isSpec || req.reviewed) && (
+                      <p className="text-sm font-medium text-emerald-700 inline-flex items-center gap-1.5 sm:justify-end"><CheckCircle2 className="w-4 h-4" />{req.reviewed ? 'Calificada' : 'Orden cerrada'}</p>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              {/* Expandable Quote Drawer (For Specialist) */}
-              {isQuotingThis && (
-                <div className="mt-4 pt-4 border-t border-[#E2E8F0] bg-[#DBF6FF]/60 p-5 rounded-2xl space-y-4">
-                  <h4 className="font-display font-extrabold text-sm text-[#0F172A]">
-                    Emitir Cotización Formal OficioLink para {req.clientName}
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div>
-                      <label className="block text-xs font-extrabold uppercase text-[#0F172A] mb-1">
-                        Monto Total Cotizado (MXN)
-                      </label>
-                      <input
-                        type="number"
-                        value={quoteAmountInput}
-                        onChange={(e) => setQuoteAmountInput(Number(e.target.value))}
-                        className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E2E8F0] text-sm font-extrabold text-[#FF2E3A]"
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-extrabold uppercase text-[#0F172A] mb-1">
-                        Alcance Técnico, Materiales y Garantía
-                      </label>
-                      <input
-                        type="text"
-                        value={quoteNotesInput}
-                        onChange={(e) => setQuoteNotesInput(e.target.value)}
-                        className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E2E8F0] text-xs font-medium text-[#0F172A]"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setQuotingRequestId(null)}
-                      className="px-4 py-2 rounded-xl bg-white text-xs font-bold text-[#475569] cursor-pointer"
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSendQuote(req.id)}
-                      className="px-5 py-2 rounded-xl bg-[#FF2E3A] text-[#DBF6FF] text-xs font-extrabold cursor-pointer"
-                    >
-                      Enviar Presupuesto al Cliente
-                    </button>
+              {req.quoteNotes && req.quotedAmountMXN && quotingId !== req.id && (
+                <p className="mt-4 text-sm text-slate-700 bg-[#DBF6FF]/60 rounded-xl p-3">
+                  <strong>Cotización:</strong> {req.quoteNotes}
+                </p>
+              )}
+
+              {!isSpec && sp && (
+                <button onClick={() => onViewSpecialistProfile(sp)} className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-[#FF2E3A]">
+                  <Avatar src={sp.avatar} name={sp.name} className="w-6 h-6 text-[10px]" /> Ver perfil de {sp.name}
+                </button>
+              )}
+
+              {quotingId === req.id && (
+                <div className="mt-5 pt-5 border-t border-slate-200 grid sm:grid-cols-[200px_1fr] gap-4">
+                  <label className="text-sm font-medium text-slate-700">Monto (MXN)
+                    <input type="number" min={0} className={`${input} mt-1`} value={quoteAmount} onChange={(e) => setQuoteAmount(Number(e.target.value))} />
+                  </label>
+                  <label className="text-sm font-medium text-slate-700">Detalle y garantía
+                    <textarea rows={3} className={`${input} mt-1`} value={quoteNotes} onChange={(e) => setQuoteNotes(e.target.value)} />
+                  </label>
+                  <div className="sm:col-span-2 flex justify-end gap-2">
+                    <Button variant="ghost" size="sm" onClick={() => setQuotingId(null)}>Cancelar</Button>
+                    <Button size="sm" onClick={() => sendQuote(req.id)}>Enviar cotización</Button>
                   </div>
                 </div>
               )}
 
-              {/* Expandable Verified Review Drawer (For Client) */}
-              {isReviewingThis && (
-                <div className="mt-4 pt-4 border-t border-[#E2E8F0] bg-[#DBF6FF] p-5 rounded-2xl space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-display font-extrabold text-sm text-[#0F172A]">
-                      Evaluar Servicio Concluido (Folio #{req.folio}) — Se publicará en el CV Visual de{' '}
-                      {req.specialistName}
-                    </h4>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    {[
-                      { label: 'Puntualidad', val: revPunctuality, set: setRevPunctuality },
-                      { label: 'Calidad Técnica', val: revQuality, set: setRevQuality },
-                      { label: 'Limpieza y Orden', val: revCleanliness, set: setRevCleanliness },
-                      { label: 'Precio Justo', val: revFairPrice, set: setRevFairPrice },
-                    ].map((m) => (
-                      <div key={m.label} className="bg-white p-3 rounded-xl border border-[#E2E8F0]">
-                        <div className="flex justify-between text-xs font-extrabold text-[#0F172A] mb-1">
-                          <span>{m.label}</span>
-                          <span className="text-[#FF2E3A]">{m.val} ★</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={3}
-                          max={5}
-                          step={0.5}
-                          value={m.val}
-                          onChange={(e) => m.set(Number(e.target.value))}
-                          className="w-full accent-[#FF2E3A]"
-                        />
-                      </div>
+              {reviewingId === req.id && (
+                <div className="mt-5 pt-5 border-t border-slate-200">
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {scoreLabels.map(([k, label]) => (
+                      <label key={k} className="text-sm font-medium text-slate-700">{label}
+                        <select className={`${input} mt-1`} value={revScores[k]} onChange={(e) => setRevScores((s) => ({ ...s, [k]: Number(e.target.value) }))}>
+                          {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} ★</option>)}
+                        </select>
+                      </label>
                     ))}
                   </div>
-
-                  <div>
-                    <label className="block text-xs font-extrabold uppercase text-[#0F172A] mb-1">
-                      Tu Comentario Verificado
-                    </label>
-                    <input
-                      type="text"
-                      value={revComment}
-                      onChange={(e) => setRevComment(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E8F0] text-xs font-medium text-[#0F172A]"
-                    />
-                  </div>
-
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setReviewingRequestId(null)}
-                      className="px-4 py-2 rounded-xl bg-white text-xs font-bold text-[#475569] cursor-pointer"
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSubmitClientReview(req)}
-                      className="px-5 py-2.5 rounded-xl bg-[#FF2E3A] text-[#DBF6FF] text-xs font-extrabold cursor-pointer"
-                    >
-                      Publicar Reseña Verificada
-                    </button>
+                  <label className="block mt-4 text-sm font-medium text-slate-700">Comentario
+                    <textarea rows={3} className={`${input} mt-1`} value={revComment} onChange={(e) => setRevComment(e.target.value)} />
+                  </label>
+                  <div className="mt-4 flex justify-end gap-2">
+                    <Button variant="ghost" size="sm" onClick={() => setReviewingId(null)}>Cancelar</Button>
+                    <Button size="sm" onClick={() => submitReview(req)}>Publicar reseña verificada</Button>
                   </div>
                 </div>
               )}
-            </div>
+            </Card>
           );
         })}
       </div>
-    </div>
+    </Container>
   );
 };

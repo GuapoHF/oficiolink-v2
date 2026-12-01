@@ -408,14 +408,16 @@ export function App() {
   ).length;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFFFFF] text-[#0F172A] pb-16">
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       {/* Global Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-24 right-5 z-50 max-w-md bg-[#0F172A] text-[#DBF6FF] px-5 py-4 rounded-2xl shadow-2xl border-2 border-[#FF2E3A] flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-[#FF2E3A] text-[#DBF6FF] flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-          <p className="text-xs font-extrabold leading-snug">{toastMessage}</p>
+        <div
+          role="status"
+          aria-live="polite"
+          className="ol-toast fixed bottom-4 right-4 z-50 max-w-sm bg-[#0F172A] text-white px-4 py-3 rounded-xl shadow-xl flex items-start gap-3"
+        >
+          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+          <p className="text-sm leading-snug">{toastMessage}</p>
         </div>
       )}
 

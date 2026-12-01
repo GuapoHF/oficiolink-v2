@@ -8,7 +8,6 @@ import {
   ArrowRight,
   ArrowLeft,
   Sparkles,
-  MapPin,
   Lock,
   AlertCircle,
 } from 'lucide-react';
@@ -25,6 +24,7 @@ import {
 } from '../security/fileUploadValidator';
 import { verifyAntiBotProtection } from '../security/securityEngine';
 import { BotProtectionWidget } from '../components/BotProtectionWidget';
+import { SafeImage } from '../components/ui';
 
 interface OnboardingViewProps {
   categories: TradeCategory[];
@@ -240,710 +240,303 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
     onCompleteOnboarding(newSpec);
   };
 
-  return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-20">
-      {/* Header Banner */}
-      <div className="rounded-3xl bg-[#DBF6FF] p-6 sm:p-8 border border-[#0F172A]/10 mb-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF2E3A] text-[#DBF6FF] text-xs font-extrabold uppercase">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Onboarding & Confianza Digital (Controles #5, #12, #14, #15 y #16)
-            </span>
-            <h1 className="font-display font-extrabold text-2xl sm:text-4xl text-[#0F172A] mt-2">
-              Registro y Verificación de Identidad OficioLink
-            </h1>
-            <p className="text-sm text-[#475569] mt-1 font-medium">
-              Completa los 4 pasos para obtener tu insignia de{' '}
-              <strong className="text-[#FF2E3A]">Especialista Verificado</strong> y publicar tu CV Visual.
-            </p>
-          </div>
+  const steps = ['Datos', 'Oficio', 'Identidad', 'Portafolio'];
+  const lbl = 'block text-sm font-medium text-slate-700';
+  const inp =
+    'mt-1 w-full px-3.5 h-11 rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-[#FF2E3A] focus:outline-none';
+  const area =
+    'mt-1 w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-[#FF2E3A] focus:outline-none';
+  const secondaryBtn =
+    'inline-flex items-center justify-center gap-2 px-5 h-11 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50';
+  const primaryBtn =
+    'inline-flex items-center justify-center gap-2 px-5 h-11 rounded-xl bg-[#FF2E3A] text-white text-sm font-semibold hover:bg-[#E0212D]';
 
-          {/* Stepper Indicator */}
-          <div className="bg-[#FFFFFF] p-4 rounded-2xl border border-[#E2E8F0] min-w-[260px]">
-            <div className="flex items-center justify-between text-xs font-extrabold text-[#0F172A] mb-2">
-              <span>Progreso de Verificación</span>
-              <span className="text-[#FF2E3A]">
-                Paso {step} de 4 ({progressPercentage}%)
-              </span>
-            </div>
-            <div className="w-full h-3 rounded-full bg-[#DBF6FF] overflow-hidden">
-              <div
-                className="h-full bg-[#FF2E3A] transition-all duration-300 rounded-full"
-                style={{ width: `${progressPercentage}%` }}
-              />
-            </div>
-            <div className="grid grid-cols-4 gap-1 mt-2.5 text-[10px] font-bold text-center">
-              {[
-                { s: 1, label: '1. Rol/Datos' },
-                { s: 2, label: '2. Oficio' },
-                { s: 3, label: '3. INE/Selfie' },
-                { s: 4, label: '4. Portafolio' },
-              ].map((item) => (
-                <button
-                  key={item.s}
-                  type="button"
-                  onClick={() => setStep(item.s as 1 | 2 | 3 | 4)}
-                  className={`py-1 rounded-md transition-colors cursor-pointer ${
-                    step === item.s
-                      ? 'bg-[#FF2E3A] text-[#DBF6FF]'
-                      : step > item.s
-                      ? 'bg-[#DBF6FF] text-[#0F172A]'
-                      : 'text-[#475569]'
+  const ToggleRow: React.FC<{ label: string; desc: string; on: boolean; onToggle: () => void }> = ({
+    label,
+    desc,
+    on,
+    onToggle,
+  }) => (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={on}
+      className={`w-full flex items-center justify-between gap-4 p-4 rounded-xl border text-left transition-colors ${
+        on ? 'border-emerald-300 bg-emerald-50' : 'border-slate-300 bg-white'
+      }`}
+    >
+      <span>
+        <span className="block text-sm font-semibold text-slate-900">{label}</span>
+        <span className="block text-xs text-slate-500 mt-0.5">{desc}</span>
+      </span>
+      <span
+        className={`shrink-0 text-xs font-semibold px-2.5 py-1 rounded-full ${
+          on ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'
+        }`}
+      >
+        {on ? 'Listo' : 'Pendiente'}
+      </span>
+    </button>
+  );
+
+  return (
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 ol-fade-up">
+      <div className="text-center mb-8">
+        <h1 className="font-display font-extrabold text-3xl sm:text-4xl text-slate-900">
+          Crea tu perfil verificado
+        </h1>
+        <p className="text-slate-600 mt-2">
+          Cuatro pasos para obtener tu insignia de especialista y publicar tu portafolio.
+        </p>
+      </div>
+
+      {/* Stepper */}
+      <ol className="flex items-center justify-between mb-8" aria-label="Progreso">
+        {steps.map((name, i) => {
+          const n = (i + 1) as 1 | 2 | 3 | 4;
+          const done = step > n;
+          const active = step === n;
+          return (
+            <li key={name} className="flex-1 flex items-center">
+              <button
+                type="button"
+                onClick={() => setStep(n)}
+                className="flex flex-col items-center gap-1.5 w-full"
+                aria-current={active ? 'step' : undefined}
+              >
+                <span
+                  className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold ${
+                    active
+                      ? 'bg-[#FF2E3A] text-white'
+                      : done
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-slate-200 text-slate-600'
                   }`}
                 >
-                  {item.label}
+                  {done ? '✓' : n}
+                </span>
+                <span className={`text-xs font-semibold ${active ? 'text-slate-900' : 'text-slate-500'}`}>
+                  {name}
+                </span>
+              </button>
+              {i < steps.length - 1 && (
+                <span className={`h-0.5 flex-1 -mt-5 ${done ? 'bg-emerald-600' : 'bg-slate-200'}`} />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
+        {validationError && (
+          <div role="alert" className="mb-6 flex items-start gap-3 p-4 rounded-xl bg-red-50 text-[#B91C1C] text-sm">
+            <AlertCircle className="w-5 h-5 shrink-0" />
+            <span>{validationError}</span>
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="space-y-6">
+            <div>
+              <h2 className="font-display font-bold text-xl text-slate-900">¿Cómo vas a usar OficioLink?</h2>
+              <div className="grid sm:grid-cols-2 gap-3 mt-4">
+                {[
+                  { id: 'especialista' as const, icon: <Wrench className="w-5 h-5" />, t: 'Soy especialista', d: 'Quiero mostrar mi trabajo y recibir clientes.' },
+                  { id: 'cliente' as const, icon: <UserCheck className="w-5 h-5" />, t: 'Busco contratar', d: 'Necesito un especialista verificado.' },
+                ].map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => setRole(r.id)}
+                    aria-pressed={role === r.id}
+                    className={`text-left p-4 rounded-xl border-2 transition-colors ${
+                      role === r.id ? 'border-[#FF2E3A] bg-red-50/50' : 'border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <span className={`w-10 h-10 rounded-lg flex items-center justify-center ${role === r.id ? 'bg-[#FF2E3A] text-white' : 'bg-slate-100 text-slate-600'}`}>
+                      {r.icon}
+                    </span>
+                    <p className="font-semibold text-slate-900 mt-3">{r.t}</p>
+                    <p className="text-sm text-slate-500 mt-0.5">{r.d}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {role === 'cliente' ? (
+              <div className="p-5 rounded-xl bg-[#DBF6FF]/60 text-sm text-slate-700">
+                <p>Como cliente no necesitas registro para explorar perfiles y solicitar cotizaciones.</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button type="button" onClick={onExploreAsClient} className={primaryBtn}>Explorar especialistas <ArrowRight className="w-4 h-4" /></button>
+                  <button type="button" onClick={() => setRole('especialista')} className={secondaryBtn}>Prefiero registrarme como especialista</button>
+                </div>
+              </div>
+            ) : (
+              <div className="grid sm:grid-cols-2 gap-4">
+                <label className={`${lbl} sm:col-span-2`}>Nombre completo (como aparece en tu INE)
+                  <input className={inp} value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                </label>
+                <label className={lbl}>Teléfono
+                  <input className={inp} value={phone} onChange={(e) => setPhone(e.target.value)} />
+                  <span className="text-xs text-slate-500 mt-1 flex items-center gap-1"><Lock className="w-3 h-3" />Se guarda cifrado</span>
+                </label>
+                <label className={lbl}>Ciudad
+                  <select className={inp} value={city} onChange={(e) => setCity(e.target.value)}>
+                    {['CDMX', 'Guadalajara', 'Monterrey', 'Puebla', 'Querétaro'].map((c) => <option key={c}>{c}</option>)}
+                  </select>
+                </label>
+                <label className={`${lbl} sm:col-span-2`}>Años de experiencia: <strong>{yearsExp}</strong>
+                  <input type="range" min={1} max={40} value={yearsExp} onChange={(e) => setYearsExp(Number(e.target.value))} className="w-full mt-2 accent-[#FF2E3A]" />
+                </label>
+              </div>
+            )}
+
+            {role === 'especialista' && (
+              <div className="flex justify-end pt-2">
+                <button type="button" onClick={() => setStep(2)} className={primaryBtn}>Siguiente <ArrowRight className="w-4 h-4" /></button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="space-y-6">
+            <h2 className="font-display font-bold text-xl text-slate-900">Tu oficio y tu perfil</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="Oficio principal">
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={primaryTrade === cat.id}
+                  onClick={() => setPrimaryTrade(cat.id)}
+                  className={`px-3 py-2.5 rounded-xl border-2 text-sm font-semibold ${
+                    primaryTrade === cat.id ? 'border-[#FF2E3A] bg-red-50/50 text-slate-900' : 'border-slate-200 text-slate-600 hover:border-slate-300'
+                  }`}
+                >
+                  {cat.shortName}
                 </button>
               ))}
             </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Content */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-7 rounded-3xl bg-[#FFFFFF] border-2 border-[#E2E8F0] p-6 sm:p-8 shadow-sm">
-          {validationError && (
-            <div className="mb-5 p-3.5 rounded-2xl bg-[#FF2E3A] text-[#DBF6FF] text-xs font-extrabold flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{validationError}</span>
+            <label className={lbl}>Titular de tu perfil
+              <textarea rows={2} className={area} value={headline} onChange={(e) => setHeadline(e.target.value)} />
+            </label>
+            <label className={lbl}>Acerca de ti
+              <textarea rows={4} className={area} value={bio} onChange={(e) => setBio(e.target.value)} />
+            </label>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <label className={lbl}>Zonas de cobertura (separadas por coma)
+                <input className={inp} value={zonesInput} onChange={(e) => setZonesInput(e.target.value)} />
+              </label>
+              <label className={lbl}>Costo de visita (MXN)
+                <input type="number" min={0} className={inp} value={diagnosticFee} onChange={(e) => setDiagnosticFee(Number(e.target.value))} />
+              </label>
             </div>
-          )}
-
-          {/* STEP 1: ROLE & BASIC DATA */}
-          {step === 1 && (
-            <div className="space-y-6">
-              <div>
-                <span className="text-xs font-extrabold uppercase text-[#FF2E3A]">
-                  Paso 1 de 4 • Identificación Inicial
-                </span>
-                <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[#0F172A] mt-1">
-                  Selecciona tu Rol y Datos Básicos
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <button
-                  type="button"
-                  onClick={() => setRole('especialista')}
-                  className={`p-5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
-                    role === 'especialista'
-                      ? 'bg-[#DBF6FF] border-[#FF2E3A] shadow-md'
-                      : 'bg-[#F7FCFF] border-[#E2E8F0] hover:border-[#0F172A]/30'
-                  }`}
-                >
-                  <div className="w-10 h-10 rounded-xl bg-[#FF2E3A] text-[#DBF6FF] flex items-center justify-center mb-3">
-                    <Wrench className="w-5 h-5" />
-                  </div>
-                  <h3 className="font-display font-extrabold text-base text-[#0F172A]">
-                    Soy Especialista de Oficio
-                  </h3>
-                  <p className="text-xs text-[#475569] mt-1">
-                    Quiero crear mi CV Visual, verificar mi identidad y recibir clientes directos.
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setRole('cliente')}
-                  className={`p-5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
-                    role === 'cliente'
-                      ? 'bg-[#DBF6FF] border-[#FF2E3A] shadow-md'
-                      : 'bg-[#F7FCFF] border-[#E2E8F0] hover:border-[#0F172A]/30'
-                  }`}
-                >
-                  <div className="w-10 h-10 rounded-xl bg-[#0F172A] text-[#DBF6FF] flex items-center justify-center mb-3">
-                    <UserCheck className="w-5 h-5" />
-                  </div>
-                  <h3 className="font-display font-extrabold text-base text-[#0F172A]">
-                    Soy Cliente / Busco Contratar
-                  </h3>
-                  <p className="text-xs text-[#475569] mt-1">
-                    Necesito encontrar un especialista verificado y cotizar una reparación o proyecto.
-                  </p>
-                </button>
-              </div>
-
-              {role === 'cliente' ? (
-                <div className="p-6 rounded-2xl bg-[#DBF6FF] border border-[#FF2E3A]/30 space-y-4">
-                  <h4 className="font-display font-extrabold text-lg text-[#0F172A]">
-                    ¡Como cliente puedes explorar y cotizar de inmediato!
-                  </h4>
-                  <p className="text-xs text-[#475569]">
-                    Explora el directorio de especialistas con INE verificado o envía una solicitud de servicio protegida con AES-256.
-                  </p>
-                  <div className="flex flex-wrap gap-3">
-                    <button
-                      type="button"
-                      onClick={onExploreAsClient}
-                      className="px-5 py-3 rounded-xl bg-[#FF2E3A] text-[#DBF6FF] font-extrabold text-xs cursor-pointer"
-                    >
-                      Ir al Explorador de Especialistas →
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRole('especialista')}
-                      className="px-4 py-3 rounded-xl bg-[#FFFFFF] text-[#0F172A] font-bold text-xs border border-[#E2E8F0] cursor-pointer"
-                    >
-                      Continuar viendo demo de Especialista
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-extrabold uppercase text-[#475569] mb-1.5">
-                      Nombre Completo (Como aparece en tu INE)
-                    </label>
-                    <input
-                      type="text"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-[#F7FCFF] border border-[#E2E8F0] text-sm font-bold text-[#0F172A] focus:outline-none focus:border-[#FF2E3A]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-extrabold uppercase text-[#475569] mb-1.5">
-                      Teléfono (Se cifra con AES-256 Control #5)
-                    </label>
-                    <input
-                      type="text"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-[#F7FCFF] border border-[#E2E8F0] text-sm font-bold text-[#0F172A] focus:outline-none focus:border-[#FF2E3A]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-extrabold uppercase text-[#475569] mb-1.5">
-                      Ciudad Principal de Operación
-                    </label>
-                    <select
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-[#F7FCFF] border border-[#E2E8F0] text-sm font-bold text-[#0F172A] focus:outline-none focus:border-[#FF2E3A]"
-                    >
-                      <option value="CDMX">CDMX</option>
-                      <option value="Monterrey">Monterrey</option>
-                      <option value="Guadalajara">Guadalajara</option>
-                      <option value="Querétaro">Querétaro</option>
-                      <option value="Puebla">Puebla</option>
-                    </select>
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-extrabold uppercase text-[#475569] mb-1.5">
-                      Años de Experiencia en el Oficio:{' '}
-                      <span className="text-[#FF2E3A]">{yearsExp} años</span>
-                    </label>
-                    <input
-                      type="range"
-                      min={1}
-                      max={35}
-                      value={yearsExp}
-                      onChange={(e) => setYearsExp(Number(e.target.value))}
-                      className="w-full accent-[#FF2E3A] cursor-pointer"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div className="pt-4 border-t border-[#E2E8F0] flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setStep(2)}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#FF2E3A] text-[#DBF6FF] font-extrabold text-sm hover:bg-[#E0212D] transition-all cursor-pointer"
-                >
-                  <span>Siguiente: Perfil Técnico</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 2: TECHNICAL PROFILE */}
-          {step === 2 && (
-            <div className="space-y-6">
-              <div>
-                <span className="text-xs font-extrabold uppercase text-[#FF2E3A]">
-                  Paso 2 de 4 • Especialización Técnica
-                </span>
-                <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[#0F172A] mt-1">
-                  Configura tu Oficio, Cobertura y Tarifas
-                </h2>
-              </div>
-
-              <div>
-                <label className="block text-xs font-extrabold uppercase text-[#475569] mb-2">
-                  Selecciona tu Oficio Principal
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  {categories.map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setPrimaryTrade(cat.id)}
-                      className={`p-3 rounded-xl border text-xs font-extrabold transition-all text-left cursor-pointer ${
-                        primaryTrade === cat.id
-                          ? 'bg-[#FF2E3A] text-[#DBF6FF] border-[#FF2E3A]'
-                          : 'bg-[#F7FCFF] text-[#0F172A] border-[#E2E8F0] hover:bg-[#DBF6FF]'
-                      }`}
-                    >
-                      {cat.shortName}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-extrabold uppercase text-[#475569] mb-1.5">
-                  Titular Profesional de Alto Impacto
-                </label>
-                <input
-                  type="text"
-                  value={headline}
-                  onChange={(e) => setHeadline(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-[#F7FCFF] border border-[#E2E8F0] text-sm font-bold text-[#0F172A] focus:outline-none focus:border-[#FF2E3A]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-extrabold uppercase text-[#475569] mb-1.5">
-                  Descripción de tu Metodología y Garantía (Sanitizada con DOMPurify Control #15)
-                </label>
-                <textarea
-                  rows={3}
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-[#F7FCFF] border border-[#E2E8F0] text-sm font-medium text-[#0F172A] focus:outline-none focus:border-[#FF2E3A]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-extrabold uppercase text-[#475569] mb-1.5">
-                    Alcaldías / Colonias de Cobertura
-                  </label>
-                  <input
-                    type="text"
-                    value={zonesInput}
-                    onChange={(e) => setZonesInput(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl bg-[#F7FCFF] border border-[#E2E8F0] text-sm font-bold text-[#0F172A]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-extrabold uppercase text-[#475569] mb-1.5">
-                    Tarifa Visita / Diagnóstico (MXN)
-                  </label>
-                  <input
-                    type="number"
-                    value={diagnosticFee}
-                    onChange={(e) => setDiagnosticFee(Number(e.target.value))}
-                    className="w-full px-4 py-3 rounded-xl bg-[#F7FCFF] border border-[#E2E8F0] text-sm font-bold text-[#FF2E3A]"
-                  />
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-[#DBF6FF] flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-extrabold text-[#0F172A]">
-                    ¿Atiendes Emergencias 24/7?
-                  </p>
-                  <p className="text-[11px] text-[#475569]">
-                    Destaca tu perfil para clientes con urgencias el mismo día.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setEmergency247(!emergency247)}
-                  className={`px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${
-                    emergency247
-                      ? 'bg-[#FF2E3A] text-[#DBF6FF]'
-                      : 'bg-white text-[#475569]'
-                  }`}
-                >
-                  {emergency247 ? 'Sí, Activo 24/7' : 'Horario Normal'}
-                </button>
-              </div>
-
-              <div className="pt-4 border-t border-[#E2E8F0] flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setStep(1)}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#F7FCFF] text-[#0F172A] font-bold text-xs border border-[#E2E8F0] cursor-pointer"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                  <span>Anterior</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStep(3)}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#FF2E3A] text-[#DBF6FF] font-extrabold text-sm hover:bg-[#E0212D] transition-all cursor-pointer"
-                >
-                  <span>Siguiente: Verificación INE + Selfie</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 3: IDENTITY VERIFICATION (CONTROL #16 MAGIC BYTES + PRIVATE BUCKET) */}
-          {step === 3 && (
-            <div className="space-y-6">
-              <div>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FF2E3A] text-[#DBF6FF] text-xs font-extrabold uppercase">
-                  Paso 3 de 4 • Control #16 (Bucket Privado `identity-docs` + Magic Bytes)
-                </span>
-                <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[#0F172A] mt-2">
-                  Validación de Identidad Oficial y Biometría
-                </h2>
-                <p className="text-xs text-[#475569] mt-1">
-                  Los documentos de identidad se validan por firma binaria (*Magic Bytes* JPEG/PNG/WebP &le; 5 MB), se renombran con UUID aleatorio y se resguardan en el bucket privado `identity-docs`.
-                </p>
-              </div>
-
-              {/* Front & Back ID Upload Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div
-                  onClick={() => setIneFrontUploaded(!ineFrontUploaded)}
-                  className={`p-5 rounded-2xl border-2 transition-all cursor-pointer ${
-                    ineFrontUploaded
-                      ? 'bg-[#DBF6FF]/70 border-[#FF2E3A]'
-                      : 'bg-[#F7FCFF] border-dashed border-[#CBD5E1]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-extrabold uppercase text-[#0F172A]">
-                      1. INE / Identificación (Frente)
-                    </span>
-                    {ineFrontUploaded ? (
-                      <span className="px-2 py-0.5 rounded bg-[#FF2E3A] text-[#DBF6FF] text-[10px] font-extrabold">
-                        Validado OCR + AES-256
-                      </span>
-                    ) : (
-                      <Upload className="w-4 h-4 text-[#475569]" />
-                    )}
-                  </div>
-                  <div className="p-3 rounded-xl bg-white border border-[#E2E8F0] text-xs space-y-1">
-                    <p className="font-bold text-[#0F172A]">{fullName}</p>
-                    <p className="text-[11px] text-[#475569]">Bucket: identity-docs (Privado RLS)</p>
-                    <p className="text-[10px] font-extrabold text-[#FF2E3A]">
-                      ✓ Fotografía y Holograma Legibles
-                    </p>
-                  </div>
-                </div>
-
-                <div
-                  onClick={() => setIneBackUploaded(!ineBackUploaded)}
-                  className={`p-5 rounded-2xl border-2 transition-all cursor-pointer ${
-                    ineBackUploaded
-                      ? 'bg-[#DBF6FF]/70 border-[#FF2E3A]'
-                      : 'bg-[#F7FCFF] border-dashed border-[#CBD5E1]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-extrabold uppercase text-[#0F172A]">
-                      2. INE / Identificación (Reverso)
-                    </span>
-                    {ineBackUploaded ? (
-                      <span className="px-2 py-0.5 rounded bg-[#FF2E3A] text-[#DBF6FF] text-[10px] font-extrabold">
-                        Código QR Leído
-                      </span>
-                    ) : (
-                      <Upload className="w-4 h-4 text-[#475569]" />
-                    )}
-                  </div>
-                  <div className="p-3 rounded-xl bg-white border border-[#E2E8F0] text-xs space-y-1">
-                    <p className="font-bold text-[#0F172A]">CIC: 1948204192831</p>
-                    <p className="text-[11px] text-[#475569]">Vigencia: 2024 - 2034 (Vigente)</p>
-                    <p className="text-[10px] font-extrabold text-[#FF2E3A]">
-                      ✓ Firma y Código MRZ Verificados
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Optional Real File Upload with Magic Bytes Check */}
-              <div className="p-4 rounded-2xl bg-[#F7FCFF] border border-[#E2E8F0] space-y-2">
-                <label className="flex items-center justify-between cursor-pointer">
-                  <span className="text-xs font-extrabold text-[#0F172A] flex items-center gap-1.5">
-                    <Lock className="w-4 h-4 text-[#FF2E3A]" />
-                    Probar subida real con validación de Magic Bytes (Control #16):
-                  </span>
-                  <span className="px-3 py-1.5 rounded-xl bg-[#DBF6FF] text-[#FF2E3A] text-xs font-extrabold">
-                    Seleccionar Imagen
-                  </span>
-                  <input type="file" onChange={handleIneFileUpload} className="hidden" />
-                </label>
-                {ineUploadResult && (
-                  <p className="text-[11px] font-mono text-[#0F172A]">
-                    {ineUploadResult.valid
-                      ? `✓ Magic Bytes [${ineUploadResult.magicBytesHex}] (${ineUploadResult.detectedMimeType}) -> ${ineUploadResult.sanitizedStoragePath}`
-                      : `✕ ${ineUploadResult.error}`}
-                  </p>
-                )}
-              </div>
-
-              {/* Biometric Selfie Validator */}
-              <div className="rounded-2xl bg-[#0F172A] text-white p-6 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-14 h-14 rounded-2xl bg-[#FF2E3A] text-[#DBF6FF] flex items-center justify-center shrink-0">
-                      <ScanFace className="w-8 h-8" />
-                    </div>
-                    <div>
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#DBF6FF] text-[#FF2E3A] text-[10px] font-extrabold uppercase">
-                        Paso Biométrico Anti-Suplantación
-                      </span>
-                      <h3 className="font-display font-extrabold text-base text-white mt-1">
-                        3. Selfie de Validación Facial en Vivo
-                      </h3>
-                      <p className="text-xs text-[#DBF6FF]/80">
-                        Comparamos los rasgos biométricos de tu selfie con la fotografía de tu INE.
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={triggerBiometricSimulation}
-                    className="px-4 py-2.5 rounded-xl bg-[#DBF6FF] text-[#FF2E3A] font-extrabold text-xs hover:bg-white transition-colors shrink-0 cursor-pointer"
-                  >
-                    {isScanningBiometric
-                      ? 'Escaneando Rostro...'
-                      : selfieValidated
-                      ? 'Re-escanear Biometría'
-                      : 'Iniciar Escaneo Facial'}
-                  </button>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-white/10 border border-white/15 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#DBF6FF]">
-                    Coincidencia Facial INE vs. Selfie en Vivo:
-                  </span>
-                  <span className="font-extrabold text-[#DBF6FF] bg-[#FF2E3A] px-3 py-1 rounded-lg">
-                    {isScanningBiometric ? 'Procesando...' : '99.4% Match Confirmado ✓'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-[#E2E8F0] flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setStep(2)}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#F7FCFF] text-[#0F172A] font-bold text-xs border border-[#E2E8F0] cursor-pointer"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                  <span>Anterior</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStep(4)}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#FF2E3A] text-[#DBF6FF] font-extrabold text-sm hover:bg-[#E0212D] transition-all cursor-pointer"
-                >
-                  <span>Siguiente: Subir Primer Proyecto</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 4: UPLOAD FIRST VISUAL PORTFOLIO PROJECT */}
-          {step === 4 && (
-            <div className="space-y-6">
-              <div>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#DBF6FF] text-[#FF2E3A] text-xs font-extrabold uppercase">
-                  Paso 4 de 4 • Tu CV Visual (Bucket Público `portfolios`)
-                </span>
-                <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[#0F172A] mt-2">
-                  Carga tu Primer Proyecto (&ldquo;Antes y Después&rdquo;)
-                </h2>
-              </div>
-
-              <div>
-                <label className="block text-xs font-extrabold uppercase text-[#475569] mb-1.5">
-                  Título del Trabajo Realizado
-                </label>
-                <input
-                  type="text"
-                  value={projectTitle}
-                  onChange={(e) => setProjectTitle(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-[#F7FCFF] border border-[#E2E8F0] text-sm font-bold text-[#0F172A]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-extrabold uppercase text-[#475569] mb-1.5">
-                    Costo Aproximado del Proyecto (MXN)
-                  </label>
-                  <input
-                    type="number"
-                    value={projectCost}
-                    onChange={(e) => setProjectCost(Number(e.target.value))}
-                    className="w-full px-4 py-3 rounded-xl bg-[#F7FCFF] border border-[#E2E8F0] text-sm font-bold text-[#FF2E3A]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-extrabold uppercase text-[#475569] mb-1.5">
-                    Duración de Ejecución
-                  </label>
-                  <input
-                    type="text"
-                    value={projectDuration}
-                    onChange={(e) => setProjectDuration(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl bg-[#F7FCFF] border border-[#E2E8F0] text-sm font-bold text-[#0F172A]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-extrabold uppercase text-[#475569] mb-1.5">
-                  Descripción Técnica de la Solución
-                </label>
-                <textarea
-                  rows={2}
-                  value={projectDesc}
-                  onChange={(e) => setProjectDesc(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-[#F7FCFF] border border-[#E2E8F0] text-sm font-medium text-[#0F172A]"
-                />
-              </div>
-
-              {/* Before / After Image Presets */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="block text-xs font-extrabold uppercase text-[#FF2E3A]">
-                    Foto del ANTES (Problema)
-                  </label>
-                  <img
-                    src={beforeImgUrl}
-                    alt="Antes"
-                    className="w-full h-36 object-cover rounded-2xl border border-[#E2E8F0]"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="block text-xs font-extrabold uppercase text-[#0F172A]">
-                    Foto del DESPUÉS (Resultado Final)
-                  </label>
-                  <img
-                    src={afterImgUrl}
-                    alt="Después"
-                    className="w-full h-36 object-cover rounded-2xl border-2 border-[#FF2E3A]"
-                  />
-                </div>
-              </div>
-
-              {/* Control #12: Bot Protection Widget */}
-              <BotProtectionWidget
-                honeypotValue={honeypotValue}
-                onHoneypotChange={setHoneypotValue}
-                isVerified={isTurnstileVerified}
-                onVerifyChange={setIsTurnstileVerified}
-              />
-
-              <div className="pt-4 border-t border-[#E2E8F0] flex flex-col sm:flex-row items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => setStep(3)}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#F7FCFF] text-[#0F172A] font-bold text-xs border border-[#E2E8F0] cursor-pointer"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                  <span>Anterior</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleFinishWizard}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 rounded-2xl bg-[#FF2E3A] text-[#DBF6FF] font-extrabold text-sm hover:bg-[#E0212D] transition-all shadow-lg shadow-[#FF2E3A]/30 cursor-pointer"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Activar Insignia y Publicar Mi CV Visual</span>
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* RIGHT COLUMN: LIVE VERIFICATION CREDENTIAL & CV PREVIEW */}
-        <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
-          <div className="rounded-3xl bg-[#DBF6FF] p-6 border-2 border-[#FF2E3A]/30 shadow-lg space-y-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[#FF2E3A]">
-                Vista Previa en Tiempo Real
-              </span>
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#FF2E3A] text-[#DBF6FF] text-xs font-extrabold">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                {allIdentityVerified ? 'Identidad Verificada' : 'Verificación en Proceso'}
-              </span>
-            </div>
-
-            <div className="rounded-2xl bg-[#FFFFFF] p-5 border border-[#E2E8F0] space-y-4 shadow-sm">
-              <div className="flex items-center gap-3.5">
-                <img
-                  src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&q=80"
-                  alt={fullName}
-                  className="w-16 h-16 rounded-2xl object-cover border-2 border-[#FF2E3A]"
-                />
-                <div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#DBF6FF] text-[#FF2E3A] text-[11px] font-extrabold">
-                    {categories.find((c) => c.id === primaryTrade)?.shortName || 'Especialista'}
-                  </span>
-                  <h3 className="font-display font-extrabold text-base text-[#0F172A] mt-1">
-                    {fullName}
-                  </h3>
-                  <p className="text-xs text-[#475569] flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-[#FF2E3A]" />
-                    {city} • {yearsExp} años exp.
-                  </p>
-                </div>
-              </div>
-
-              <p className="text-xs text-[#475569] font-medium line-clamp-2">{headline}</p>
-
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#E2E8F0] text-center">
-                <div
-                  className={`p-2 rounded-xl text-[11px] font-extrabold ${
-                    ineFrontUploaded
-                      ? 'bg-[#DBF6FF] text-[#FF2E3A]'
-                      : 'bg-[#F7FCFF] text-[#475569]'
-                  }`}
-                >
-                  INE Frente ✓
-                </div>
-                <div
-                  className={`p-2 rounded-xl text-[11px] font-extrabold ${
-                    ineBackUploaded
-                      ? 'bg-[#DBF6FF] text-[#FF2E3A]'
-                      : 'bg-[#F7FCFF] text-[#475569]'
-                  }`}
-                >
-                  INE Vuelta ✓
-                </div>
-                <div
-                  className={`p-2 rounded-xl text-[11px] font-extrabold ${
-                    selfieValidated
-                      ? 'bg-[#FF2E3A] text-[#DBF6FF]'
-                      : 'bg-[#F7FCFF] text-[#475569]'
-                  }`}
-                >
-                  Biometría ✓
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-[#F7FCFF] p-3 border border-[#E2E8F0]">
-                <p className="text-[10px] font-extrabold uppercase text-[#FF2E3A] mb-1">
-                  Proyecto Inicial en Portafolio:
-                </p>
-                <p className="text-xs font-bold text-[#0F172A] line-clamp-1">{projectTitle}</p>
-                <p className="text-[11px] text-[#475569] mt-0.5">
-                  Ref: ${projectCost.toLocaleString('es-MX')} MXN • {projectDuration}
-                </p>
-              </div>
+            <ToggleRow label="Atiendo urgencias 24/7" desc="Aparecerás con la insignia de emergencias." on={emergency247} onToggle={() => setEmergency247(!emergency247)} />
+            <div className="flex justify-between pt-2">
+              <button type="button" onClick={() => setStep(1)} className={secondaryBtn}><ArrowLeft className="w-4 h-4" />Anterior</button>
+              <button type="button" onClick={() => setStep(3)} className={primaryBtn}>Siguiente <ArrowRight className="w-4 h-4" /></button>
             </div>
           </div>
-        </div>
+        )}
+
+        {step === 3 && (
+          <div className="space-y-6">
+            <div>
+              <h2 className="font-display font-bold text-xl text-slate-900">Verifica tu identidad</h2>
+              <p className="text-sm text-slate-600 mt-1">Tus documentos se guardan en un almacén privado y nunca se muestran públicamente.</p>
+            </div>
+            <div className="space-y-3">
+              <ToggleRow label="INE — frente" desc="Fotografía legible, sin reflejos." on={ineFrontUploaded} onToggle={() => setIneFrontUploaded(!ineFrontUploaded)} />
+              <ToggleRow label="INE — reverso" desc="Incluye el código de barras." on={ineBackUploaded} onToggle={() => setIneBackUploaded(!ineBackUploaded)} />
+            </div>
+
+            <label className="block border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-[#FF2E3A] cursor-pointer">
+              <Upload className="w-6 h-6 mx-auto text-slate-400" />
+              <span className="block text-sm font-semibold text-slate-800 mt-2">Subir imagen de tu INE</span>
+              <span className="block text-xs text-slate-500 mt-1">JPG, PNG o WebP · máximo 5 MB</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleIneFileUpload} className="hidden" />
+            </label>
+            {ineUploadResult && (
+              <p role="status" className={`text-sm font-medium ${ineUploadResult.valid ? 'text-emerald-700' : 'text-[#B91C1C]'}`}>
+                {ineUploadResult.valid
+                  ? `Archivo válido (${ineUploadResult.detectedMimeType}) guardado en almacén privado.`
+                  : ineUploadResult.error}
+              </p>
+            )}
+
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <span className="w-11 h-11 rounded-xl bg-[#0F172A] text-white flex items-center justify-center"><ScanFace className="w-5 h-5" /></span>
+                <div>
+                  <p className="font-semibold text-slate-900">Selfie de validación facial</p>
+                  <p className="text-sm text-slate-500">
+                    {isScanningBiometric ? 'Analizando…' : selfieValidated ? 'Coincidencia confirmada (99.4%)' : 'Pendiente de escaneo'}
+                  </p>
+                </div>
+              </div>
+              <button type="button" onClick={triggerBiometricSimulation} disabled={isScanningBiometric} className={secondaryBtn}>
+                {isScanningBiometric ? 'Escaneando…' : selfieValidated ? 'Repetir escaneo' : 'Iniciar escaneo'}
+              </button>
+            </div>
+
+            <div className="flex justify-between pt-2">
+              <button type="button" onClick={() => setStep(2)} className={secondaryBtn}><ArrowLeft className="w-4 h-4" />Anterior</button>
+              <button type="button" onClick={() => setStep(4)} className={primaryBtn}>Siguiente <ArrowRight className="w-4 h-4" /></button>
+            </div>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="space-y-6">
+            <div>
+              <h2 className="font-display font-bold text-xl text-slate-900">Tu primer proyecto</h2>
+              <p className="text-sm text-slate-600 mt-1">Muestra un trabajo real con fotos de antes y después.</p>
+            </div>
+            <label className={lbl}>Título del proyecto
+              <input className={inp} value={projectTitle} onChange={(e) => setProjectTitle(e.target.value)} />
+            </label>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <label className={lbl}>Costo aproximado (MXN)
+                <input type="number" min={0} className={inp} value={projectCost} onChange={(e) => setProjectCost(Number(e.target.value))} />
+              </label>
+              <label className={lbl}>Duración
+                <input className={inp} value={projectDuration} onChange={(e) => setProjectDuration(e.target.value)} />
+              </label>
+            </div>
+            <label className={lbl}>Descripción
+              <textarea rows={3} className={area} value={projectDesc} onChange={(e) => setProjectDesc(e.target.value)} />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <figure>
+                <SafeImage src={beforeImgUrl} alt="Antes" className="w-full h-32 rounded-xl" />
+                <figcaption className="text-xs font-semibold text-slate-500 mt-1.5">ANTES</figcaption>
+              </figure>
+              <figure>
+                <SafeImage src={afterImgUrl} alt="Después" className="w-full h-32 rounded-xl" />
+                <figcaption className="text-xs font-semibold text-[#E0212D] mt-1.5">DESPUÉS</figcaption>
+              </figure>
+            </div>
+
+            <BotProtectionWidget
+              honeypotValue={honeypotValue}
+              onHoneypotChange={setHoneypotValue}
+              isVerified={isTurnstileVerified}
+              onVerifyChange={setIsTurnstileVerified}
+            />
+
+            <div className="flex flex-col-reverse sm:flex-row justify-between gap-3 pt-2">
+              <button type="button" onClick={() => setStep(3)} className={secondaryBtn}><ArrowLeft className="w-4 h-4" />Anterior</button>
+              <button type="button" onClick={handleFinishWizard} className={primaryBtn}>
+                <Sparkles className="w-4 h-4" />Activar insignia y publicar perfil
+              </button>
+            </div>
+          </div>
+        )}
       </div>
+      <p className="text-center text-xs text-slate-500 mt-4 flex items-center justify-center gap-1.5">
+        <ShieldCheck className="w-3.5 h-3.5" />Tus datos personales se cifran antes de guardarse.
+      </p>
     </div>
   );
 };

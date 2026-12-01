@@ -1,16 +1,5 @@
 import React, { useState } from 'react';
-import {
-  ShieldCheck,
-  Search,
-  UserCheck,
-  Briefcase,
-  LayoutDashboard,
-  Menu,
-  X,
-  Wrench,
-  Sparkles,
-  ArrowUpRight,
-} from 'lucide-react';
+import { Menu, X, Wrench } from 'lucide-react';
 import { AppView } from '../types/oficiolink';
 
 interface NavbarProps {
@@ -26,180 +15,120 @@ export const Navbar: React.FC<NavbarProps> = ({
   pendingRequestsCount,
   onOpenQuickRequest,
 }) => {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [open, setOpen] = useState(false);
 
-  const navItems: { id: AppView; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { id: 'landing', label: 'Inicio', icon: <Sparkles className="w-4 h-4" /> },
-    { id: 'explorer', label: 'Explorar', icon: <Search className="w-4 h-4" /> },
-    { id: 'profile', label: 'CV Visual', icon: <Briefcase className="w-4 h-4" /> },
-    { id: 'onboarding', label: 'Verificación', icon: <UserCheck className="w-4 h-4" /> },
-    {
-      id: 'dashboard',
-      label: 'Solicitudes',
-      icon: <LayoutDashboard className="w-4 h-4" />,
-      badge: pendingRequestsCount,
-    },
-    {
-      id: 'security',
-      label: 'Seguridad & DB (20/20)',
-      icon: <ShieldCheck className="w-4 h-4" />,
-    },
+  const items: { id: AppView; label: string; badge?: number }[] = [
+    { id: 'landing', label: 'Inicio' },
+    { id: 'explorer', label: 'Explorar' },
+    { id: 'dashboard', label: 'Mis solicitudes', badge: pendingRequestsCount },
+    { id: 'security', label: 'Seguridad' },
   ];
 
-  const handleNavClick = (view: AppView) => {
+  const isActive = (id: AppView) =>
+    currentView === id || (id === 'explorer' && currentView === 'profile');
+
+  const go = (view: AppView) => {
     onNavigate(view);
-    setMobileMenuOpen(false);
+    setOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#FFFFFF]/95 backdrop-blur-md border-b border-[#E2E8F0]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
-          {/* Brand Logo */}
+    <header className="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-slate-200">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+        <button
+          onClick={() => go('landing')}
+          className="flex items-center gap-2.5 shrink-0"
+          aria-label="OficioLink, ir al inicio"
+        >
+          <span className="w-9 h-9 rounded-xl bg-[#FF2E3A] flex items-center justify-center">
+            <Wrench className="w-4.5 h-4.5 text-white -rotate-12" />
+          </span>
+          <span className="font-display font-extrabold text-xl text-slate-900">
+            Oficio<span className="text-[#FF2E3A]">Link</span>
+          </span>
+        </button>
+
+        <nav className="hidden md:flex items-center gap-1" aria-label="Principal">
+          {items.map((it) => (
+            <button
+              key={it.id}
+              onClick={() => go(it.id)}
+              aria-current={isActive(it.id) ? 'page' : undefined}
+              className={`relative px-3.5 py-2 rounded-lg text-sm font-semibold transition-colors ${
+                isActive(it.id)
+                  ? 'text-[#FF2E3A] bg-red-50'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+            >
+              {it.label}
+              {it.badge ? (
+                <span className="ml-1.5 inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-[#FF2E3A] text-white text-[11px] font-bold">
+                  {it.badge}
+                </span>
+              ) : null}
+            </button>
+          ))}
+        </nav>
+
+        <div className="hidden md:flex items-center gap-2">
           <button
-            onClick={() => handleNavClick('landing')}
-            className="flex items-center gap-3 group text-left focus:outline-none cursor-pointer"
+            onClick={onOpenQuickRequest}
+            className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-800 border border-slate-300 hover:bg-slate-50"
           >
-            <div className="w-11 h-11 rounded-2xl bg-[#FF2E3A] flex items-center justify-center shadow-md shadow-[#FF2E3A]/25 group-hover:scale-105 transition-transform">
-              <Wrench className="w-5 h-5 text-[#DBF6FF] -rotate-12" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-display font-extrabold text-2xl tracking-tight text-[#0F172A]">
-                  Oficio<span className="text-[#FF2E3A]">Link</span>
-                </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#DBF6FF] text-[#FF2E3A] border border-[#FF2E3A]/20">
-                  <ShieldCheck className="w-3 h-3" />
-                  MX
-                </span>
-              </div>
-              <p className="text-[11px] font-medium text-[#475569] hidden sm:block">
-                Red Profesional de Especialistas Verificados
-              </p>
-            </div>
+            Cotizar trabajo
           </button>
-
-          {/* Desktop Navigation Pills */}
-          <nav className="hidden lg:flex items-center gap-1.5 bg-[#F7FCFF] p-1.5 rounded-2xl border border-[#E2E8F0]">
-            {navItems.map((item) => {
-              const isActive = currentView === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => handleNavClick(item.id)}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-[#FF2E3A] text-[#DBF6FF] shadow-sm shadow-[#FF2E3A]/30'
-                      : 'text-[#475569] hover:text-[#0F172A] hover:bg-[#DBF6FF]/60'
-                  }`}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                  {item.badge !== undefined && item.badge > 0 && (
-                    <span
-                      className={`px-1.5 py-0.5 text-[10px] rounded-full font-extrabold ${
-                        isActive
-                          ? 'bg-[#DBF6FF] text-[#FF2E3A]'
-                          : 'bg-[#FF2E3A] text-[#DBF6FF]'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Right CTAs */}
-          <div className="hidden md:flex items-center gap-2.5">
-            <button
-              onClick={onOpenQuickRequest}
-              className="px-4 py-2.5 rounded-xl text-xs font-bold bg-[#DBF6FF] text-[#0F172A] hover:bg-[#FF2E3A] hover:text-[#DBF6FF] transition-colors border border-[#0F172A]/10 cursor-pointer"
-            >
-              Cotizar Trabajo
-            </button>
-            <button
-              onClick={() => handleNavClick('onboarding')}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#FF2E3A] text-[#DBF6FF] hover:bg-[#E0212D] transition-all shadow-md shadow-[#FF2E3A]/20 cursor-pointer"
-            >
-              <span>Únete como Especialista</span>
-              <ArrowUpRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Mobile Hamburger */}
-          <div className="flex lg:hidden items-center gap-2">
-            <button
-              onClick={() => handleNavClick('dashboard')}
-              className="relative p-2.5 rounded-xl bg-[#DBF6FF] text-[#FF2E3A] font-bold text-xs"
-              aria-label="Solicitudes"
-            >
-              <LayoutDashboard className="w-5 h-5" />
-              {pendingRequestsCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#FF2E3A] text-[#DBF6FF] text-[10px] font-extrabold flex items-center justify-center">
-                  {pendingRequestsCount}
-                </span>
-              )}
-            </button>
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2.5 rounded-xl border border-[#E2E8F0] text-[#0F172A] hover:bg-[#F7FCFF]"
-              aria-label="Menú"
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
-          </div>
+          <button
+            onClick={() => go('onboarding')}
+            className="px-4 py-2 rounded-xl text-sm font-semibold bg-[#FF2E3A] text-white hover:bg-[#E0212D]"
+          >
+            Soy especialista
+          </button>
         </div>
+
+        <button
+          className="md:hidden p-2 rounded-lg border border-slate-200"
+          onClick={() => setOpen(!open)}
+          aria-label="Menú"
+          aria-expanded={open}
+        >
+          {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+        </button>
       </div>
 
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="lg:hidden bg-[#FFFFFF] border-b border-[#E2E8F0] px-4 pt-3 pb-6 space-y-2">
-          {navItems.map((item) => {
-            const isActive = currentView === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => handleNavClick(item.id)}
-                className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-bold transition-all ${
-                  isActive
-                    ? 'bg-[#FF2E3A] text-[#DBF6FF]'
-                    : 'bg-[#F7FCFF] text-[#0F172A] hover:bg-[#DBF6FF]'
-                }`}
-              >
-                <span className="flex items-center gap-3">
-                  {item.icon}
-                  {item.label}
+      {open && (
+        <div className="md:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1">
+          {items.map((it) => (
+            <button
+              key={it.id}
+              onClick={() => go(it.id)}
+              className={`w-full flex items-center justify-between px-3 py-3 rounded-lg text-sm font-semibold ${
+                isActive(it.id) ? 'bg-red-50 text-[#FF2E3A]' : 'text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {it.label}
+              {it.badge ? (
+                <span className="px-2 py-0.5 rounded-full bg-[#FF2E3A] text-white text-xs font-bold">
+                  {it.badge}
                 </span>
-                {item.badge !== undefined && item.badge > 0 && (
-                  <span
-                    className={`px-2 py-0.5 text-xs rounded-full font-extrabold ${
-                      isActive ? 'bg-[#DBF6FF] text-[#FF2E3A]' : 'bg-[#FF2E3A] text-[#DBF6FF]'
-                    }`}
-                  >
-                    {item.badge} activas
-                  </span>
-                )}
-              </button>
-            );
-          })}
-          <div className="pt-3 grid grid-cols-2 gap-2.5">
+              ) : null}
+            </button>
+          ))}
+          <div className="grid grid-cols-2 gap-2 pt-2">
             <button
               onClick={() => {
-                setMobileMenuOpen(false);
+                setOpen(false);
                 onOpenQuickRequest();
               }}
-              className="w-full py-3 rounded-xl text-xs font-bold bg-[#DBF6FF] text-[#FF2E3A] border border-[#FF2E3A]/20"
+              className="py-2.5 rounded-xl text-sm font-semibold border border-slate-300"
             >
-              Solicitar Servicio
+              Cotizar
             </button>
             <button
-              onClick={() => handleNavClick('onboarding')}
-              className="w-full py-3 rounded-xl text-xs font-bold bg-[#FF2E3A] text-[#DBF6FF]"
+              onClick={() => go('onboarding')}
+              className="py-2.5 rounded-xl text-sm font-semibold bg-[#FF2E3A] text-white"
             >
-              Únete como Especialista
+              Soy especialista
             </button>
           </div>
         </div>

@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { Specialist, PortfolioProject } from '../types/oficiolink';
 import { Avatar, Badge, Button, Card, Container, Rating, SafeImage, formatMXN } from '../components/ui';
+import { TradeCover } from '../components/TradeCover';
 
 interface ProfileViewProps {
   specialist: Specialist;
@@ -92,7 +93,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div className="min-w-0">
           {/* Cabecera */}
           <Card className="overflow-hidden">
-            <SafeImage src={sp.coverImage} alt={`Portada de ${sp.name}`} className="w-full h-40 sm:h-52" />
+            <SafeImage src={sp.coverImage} alt={`Portada de ${sp.name}`} className="w-full h-40 sm:h-52" fallback={<TradeCover trade={sp.primaryTrade} title={sp.primaryTradeLabel} className="w-full h-40 sm:h-52" />} />
             <div className="p-6 sm:p-8 -mt-14 sm:-mt-16">
               <Avatar src={sp.avatar} name={sp.name} className="w-24 h-24 sm:w-28 sm:h-28 text-3xl ring-4 ring-white" />
               <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
@@ -191,7 +192,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   return (
                     <Card key={p.id} className="overflow-hidden flex flex-col">
                       <div className="relative">
-                        <SafeImage src={before ? p.beforeImage : p.afterImage} alt={`${before ? 'Antes' : 'Después'}: ${p.title}`} fallbackLabel={p.title} className="w-full h-48" />
+                        <SafeImage src={before ? p.beforeImage : p.afterImage} alt={`${before ? 'Antes' : 'Después'}: ${p.title}`} className="w-full h-48" fallback={<TradeCover trade={sp.primaryTrade} title={p.title} className="w-full h-48" />} />
                         <div className="absolute top-3 left-3 inline-flex rounded-full bg-white/95 p-1 shadow text-xs font-semibold">
                           <button onClick={() => setShowBefore((s) => ({ ...s, [p.id]: true }))} className={`px-3 py-1 rounded-full ${before ? 'bg-[#0F172A] text-white' : 'text-slate-600'}`}>Antes</button>
                           <button onClick={() => setShowBefore((s) => ({ ...s, [p.id]: false }))} className={`px-3 py-1 rounded-full ${!before ? 'bg-[#FF2E3A] text-white' : 'text-slate-600'}`}>Después</button>
@@ -280,8 +281,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </div>
             <div className="p-6 space-y-6">
               <div className="grid sm:grid-cols-2 gap-4">
-                <figure><SafeImage src={project.beforeImage} alt="Antes" className="w-full h-48 rounded-xl" /><figcaption className="text-xs font-semibold text-slate-500 mt-2">ANTES</figcaption></figure>
-                <figure><SafeImage src={project.afterImage} alt="Después" className="w-full h-48 rounded-xl" /><figcaption className="text-xs font-semibold text-[#E0212D] mt-2">DESPUÉS</figcaption></figure>
+                <figure><SafeImage src={project.beforeImage} alt="Antes" className="w-full h-48 rounded-xl" fallback={<TradeCover trade={sp.primaryTrade} title="Antes" className="w-full h-48 rounded-xl" />} /><figcaption className="text-xs font-semibold text-slate-500 mt-2">ANTES</figcaption></figure>
+                <figure><SafeImage src={project.afterImage} alt="Después" className="w-full h-48 rounded-xl" fallback={<TradeCover trade={sp.primaryTrade} title="Después" className="w-full h-48 rounded-xl" />} /><figcaption className="text-xs font-semibold text-[#E0212D] mt-2">DESPUÉS</figcaption></figure>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Badge tone="red">{formatMXN(project.approxCostMXN)}</Badge>

@@ -30,10 +30,13 @@ interface SafeImageProps {
   alt: string;
   className?: string;
   fallbackLabel?: string;
+  /** Contenido a mostrar si no hay imagen o no carga (por ejemplo, una portada ilustrada) */
+  fallback?: React.ReactNode;
 }
 
-export const SafeImage: React.FC<SafeImageProps> = ({ src, alt, className = '', fallbackLabel }) => {
+export const SafeImage: React.FC<SafeImageProps> = ({ src, alt, className = '', fallbackLabel, fallback }) => {
   const [failed, setFailed] = useState(false);
+  if ((!src || failed) && fallback) return <>{fallback}</>;
   if (!src || failed) {
     return (
       <div

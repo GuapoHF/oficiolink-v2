@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Search, MapPin, BadgeCheck, Clock, Zap, RotateCcw, SearchX } from 'lucide-react';
 import { Specialist, TradeCategory, TradeCategoryId } from '../types/oficiolink';
 import { TradeIcon } from '../components/TradeIcon';
+import { TradeCover } from '../components/TradeCover';
 import { Avatar, Badge, Button, Card, Container, PageHeader, Rating, SafeImage, formatMXN } from '../components/ui';
 
 interface ExplorerViewProps {
@@ -169,8 +170,8 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                   <SafeImage
                     src={cover?.afterImage}
                     alt={cover?.title ?? sp.name}
-                    fallbackLabel={cover?.title}
                     className="w-full h-40"
+                    fallback={<TradeCover trade={sp.primaryTrade} title={cover?.title} className="w-full h-40" />}
                   />
                 </button>
                 <div className="p-5 flex flex-col flex-1">

@@ -4,13 +4,15 @@
   "version": "2.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --open",
+    "dev": "vite",
     "start": "vite --open",
     "build": "tsc -b && vite build",
-    "Preview": "vite preview",
+    "preview": "vite preview",
+    "test:db": "bash database/tests/run_tests.sh",
     "security:check": "node scripts/check-secrets.mjs && npm audit --audit-level=high"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "dompurify": "^3.2.4",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
@@ -20,6 +22,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.6",
     "@types/dompurify": "^3.0.5",
+    "@types/node": "^22.20.7",
     "@types/react": "^19.0.8",
     "@types/react-dom": "^19.0.3",
     "@vitejs/plugin-react": "^4.3.4",

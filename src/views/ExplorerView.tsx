@@ -10,6 +10,7 @@ interface ExplorerViewProps {
   initialTrade: TradeCategoryId;
   initialCity: string;
   initialQuery: string;
+  loading: boolean;
   onSelectSpecialist: (specialist: Specialist) => void;
   onRequestService: (specialist: Specialist) => void;
 }
@@ -22,6 +23,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   initialTrade,
   initialCity,
   initialQuery,
+  loading,
   onSelectSpecialist,
   onRequestService,
 }) => {
@@ -148,11 +150,13 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
         {results.length === 1 ? 'especialista encontrado' : 'especialistas encontrados'}
       </p>
 
-      {results.length === 0 ? (
+      {loading ? (
+        <p className="text-slate-500 py-12 text-center">Cargando especialistas…</p>
+      ) : results.length === 0 ? (
         <Card className="p-12 text-center">
           <SearchX className="w-10 h-10 text-slate-400 mx-auto" />
           <h3 className="font-display font-bold text-xl text-slate-900 mt-4">Sin resultados</h3>
-          <p className="text-slate-600 mt-2">Prueba quitando algún filtro o buscando otra palabra.</p>
+          <p className="text-slate-600 mt-2">{specialists.length === 0 ? 'Aún no hay especialistas verificados en el directorio.' : 'Prueba quitando algún filtro o buscando otra palabra.'}</p>
           <Button className="mt-6" onClick={reset}>Limpiar filtros</Button>
         </Card>
       ) : (
@@ -178,7 +182,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-4 text-sm text-slate-600">
-                    <Rating value={sp.rating} count={sp.reviewsCount} />
+                    {sp.reviewsCount > 0 ? <Rating value={sp.rating} count={sp.reviewsCount} /> : <span className="text-slate-500">Nuevo</span>}
                     <span className="inline-flex items-center gap-1"><MapPin className="w-4 h-4" />{sp.city}</span>
                     <span className="inline-flex items-center gap-1"><Clock className="w-4 h-4" />{sp.responseTime}</span>
                   </div>

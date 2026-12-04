@@ -1,6 +1,8 @@
 import type { User } from '@supabase/supabase-js';
 import { sb } from './supabase';
 import {
+  AppNotification,
+  ReviewCase,
   IdentityReviewItem,
   IdentityState,
   PortfolioProject,
@@ -23,6 +25,7 @@ export function friendlyError(err: unknown): string {
   if (/invalid login credentials/i.test(raw)) return 'Correo o contraseña incorrectos.';
   if (/email not confirmed/i.test(raw)) return 'Confirma tu correo electrónico antes de iniciar sesión (revisa tu bandeja).';
   if (/user already registered/i.test(raw)) return 'Ya existe una cuenta con ese correo.';
+  if (/user is banned|user_banned|banned/i.test(raw)) return 'Tu cuenta fue dada de baja. Si crees que es un error, contacta al equipo de OficioLink.';
   if (/rate limit|too many requests|over_.*_rate_limit/i.test(raw)) return 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
   if (/captcha/i.test(raw)) return 'No se pudo verificar que eres una persona. Recarga la página e inténtalo de nuevo.';
   if (/jwt expired|invalid jwt|not authenticated|auth_required/i.test(raw)) return 'Tu sesión expiró. Inicia sesión de nuevo.';
@@ -189,6 +192,7 @@ export async function fetchMyRequests(): Promise<ServiceRequest[]> {
     problemDescription: r.problem_description,
     urgency: r.urgency as UrgencyLevel,
     suggestedDate: r.suggested_date,
+    suggestedAt: r.suggested_at ?? undefined,
     estimatedBudgetMXN: Number(r.estimated_budget_mxn),
     quotedAmountMXN: r.quoted_amount_mxn != null ? Number(r.quoted_amount_mxn) : undefined,
     quoteNotes: r.quote_notes ?? undefined,
@@ -218,8 +222,10 @@ export interface NewRequestInput {
   zone: string;
   address: string;
   phone: string;
-  suggestedDate: string;
+  suggestedAt: string;
   budget: number;
+  lat?: number | null;
+  lng?: number | null;
 }
 
 export async function createServiceRequest(uid: string, input: NewRequestInput, photo?: File | null): Promise<{ id: string; folio: string }> {
@@ -234,9 +240,11 @@ export async function createServiceRequest(uid: string, input: NewRequestInput, 
       p_zone: input.zone,
       p_address: input.address,
       p_phone: input.phone,
-      p_suggested_date: input.suggestedDate,
+      p_suggested_at: input.suggestedAt,
       p_budget: input.budget,
       p_photos: photos,
+      p_lat: input.lat ?? null,
+      p_lng: input.lng ?? null,
     })
   ) as Row[];
   return { id: rows[0].id, folio: rows[0].folio };
@@ -246,9 +254,10 @@ export async function transitionRequest(id: string, status: ServiceRequestStatus
   check(await sb().rpc('transition_service_request', { p_request_id: id, p_new_status: status, p_quoted_amount: amount ?? null, p_quote_notes: notes ?? null }));
 }
 
-export async function getRequestContact(id: string): Promise<{ address: string; phone: string }> {
+export async function getRequestContact(id: string): Promise<{ address: string; phone: string; lat: number | null; lng: number | null }> {
   const rows = check(await sb().rpc('get_request_contact', { p_request_id: id })) as Row[];
-  return { address: rows[0]?.address ?? '', phone: rows[0]?.phone ?? '' };
+  const r = rows[0] ?? {};
+  return { address: r.address ?? '', phone: r.phone ?? '', lat: r.lat != null ? Number(r.lat) : null, lng: r.lng != null ? Number(r.lng) : null };
 }
 
 export async function submitReview(
@@ -408,4 +417,34 @@ export async function adminIdentityQueue(): Promise<IdentityReviewItem[]> {
 
 export async function adminReviewIdentity(id: string, approve: boolean, reason?: string): Promise<void> {
   check(await sb().rpc('review_identity_verification', { p_verification_id: id, p_approve: approve, p_reason: reason ?? null }));
+}
+
+/* ------------------------------- notificaciones ------------------------------- */
+export async function fetchNotifications(): Promise<AppNotification[]> {
+  const rows = check(
+    await sb().from('notifications').select('id,kind,title,body,created_at,read_at').order('created_at', { ascending: false }).limit(50)
+  ) as Row[];
+  return rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, createdAt: r.created_at, read: !!r.read_at }));
+}
+
+export async function markNotificationsRead(): Promise<void> {
+  check(await sb().rpc('mark_notifications_read'));
+}
+
+/* --------------------------- casos por reseñas negativas --------------------------- */
+export async function adminReviewCases(): Promise<ReviewCase[]> {
+  const rows = check(await sb().rpc('admin_list_review_cases')) as Row[];
+  return rows.map((r) => ({
+    id: r.id,
+    specialistId: r.specialist_id,
+    fullName: r.full_name,
+    city: r.city,
+    negativeCount: r.negative_count,
+    openedAt: r.opened_at,
+    recentReviews: (r.recent_reviews ?? []) as ReviewCase['recentReviews'],
+  }));
+}
+
+export async function adminResolveReviewCase(id: string, action: 'dismiss' | 'suspend', note?: string): Promise<void> {
+  check(await sb().rpc('admin_resolve_review_case', { p_case_id: id, p_action: action, p_note: note ?? null }));
 }

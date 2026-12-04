@@ -41,8 +41,19 @@ export const requestSchema = z.object({
   zone: text(3, 120, 'Zona'),
   address: text(8, 300, 'Dirección'),
   phone,
-  suggestedDate: text(3, 100, 'Fecha sugerida'),
+  suggestedAt: z
+    .string({ error: 'Elige el día y la hora de la visita.' })
+    .refine((v) => {
+      const t = Date.parse(v);
+      return !Number.isNaN(t) && t > Date.now() - 10 * 60 * 1000 && t < Date.now() + 366 * 24 * 3600 * 1000;
+    }, 'Elige una fecha y hora válidas (desde ahora y hasta dentro de un año).'),
+  lat: z.number().min(14).max(33).nullable().optional(),
+  lng: z.number().min(-119).max(-86).nullable().optional(),
   budget: z.coerce.number().min(100, 'Presupuesto mínimo: $100.').max(2_000_000, 'Presupuesto máximo: $2,000,000.'),
+});
+
+export const requestSchemaChecked = requestSchema.refine((v) => (v.lat == null) === (v.lng == null), {
+  message: 'La ubicación debe incluir latitud y longitud.',
 });
 
 export const quoteSchema = z.object({

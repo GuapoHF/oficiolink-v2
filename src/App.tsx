@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, AlertTriangle } from 'lucide-react';
-import { AppView, ServiceRequest, Specialist, TradeCategoryId } from './types/oficiolink';
+import { AppNotification, AppView, ServiceRequest, Specialist, TradeCategoryId } from './types/oficiolink';
 import { TRADE_CATEGORIES } from './data/categories';
-import { fetchMyRequests, fetchSpecialists, friendlyError } from './services/api';
+import { fetchMyRequests, fetchNotifications, fetchSpecialists, friendlyError, markNotificationsRead } from './services/api';
 import { useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -40,6 +40,7 @@ export function App() {
   const [specialistsError, setSpecialistsError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(() => readHash().id);
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
   const [explorerTrade, setExplorerTrade] = useState<TradeCategoryId>('todos');
   const [explorerCity, setExplorerCity] = useState('Todas');
@@ -84,6 +85,25 @@ export function App() {
     }
   }, [user, notify]);
 
+  const reloadNotifications = useCallback(async () => {
+    if (!user) return setNotifications([]);
+    try {
+      setNotifications(await fetchNotifications());
+    } catch {
+      /* las notificaciones no son críticas: se reintenta en el siguiente ciclo */
+    }
+  }, [user]);
+
+  const markAllRead = useCallback(async () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    try {
+      await markNotificationsRead();
+    } catch (e) {
+      notify(friendlyError(e), 'warn');
+      void reloadNotifications();
+    }
+  }, [notify, reloadNotifications]);
+
   useEffect(() => {
     void reloadSpecialists();
   }, [reloadSpecialists, profile?.isIdentityVerified]);
@@ -91,12 +111,17 @@ export function App() {
   useEffect(() => {
     if (!profile) {
       setRequests([]);
+      setNotifications([]);
       return;
     }
-    void reloadRequests();
-    const t = window.setInterval(() => void reloadRequests(), 45000);
+    const refresh = () => {
+      void reloadRequests();
+      void reloadNotifications();
+    };
+    refresh();
+    const t = window.setInterval(refresh, 45000);
     return () => window.clearInterval(t);
-  }, [profile, reloadRequests]);
+  }, [profile, reloadRequests, reloadNotifications]);
 
   useEffect(() => {
     // No tocar la URL mientras Supabase procesa el ?code= del enlace del correo.
@@ -186,6 +211,7 @@ export function App() {
   const handleSignOut = async () => {
     await signOut();
     setRequests([]);
+    setNotifications([]);
     go('landing');
     notify('Cerraste sesión.');
   };
@@ -228,6 +254,8 @@ export function App() {
         onRegisterSpecialist={registerSpecialist}
         onOpenQuickRequest={() => openRequest(null)}
         onSignOut={() => void handleSignOut()}
+        notifications={notifications}
+        onMarkNotificationsRead={() => void markAllRead()}
       />
 
       {profileError && user && !profile && (
@@ -308,6 +336,7 @@ export function App() {
             profile={profile}
             requests={requests}
             specialists={specialists}
+            notifications={notifications}
             onRefresh={async () => {
               await reloadRequests();
               await reloadSpecialists();

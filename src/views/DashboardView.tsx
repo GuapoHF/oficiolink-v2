@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { BadgeCheck, Calendar, Camera, CheckCircle2, Clock, Inbox, MapPin, Phone, Plus, Star, User, XCircle } from 'lucide-react';
-import { AppView, IdentityState, ServiceRequest, ServiceRequestStatus, Specialist, UserProfile } from '../types/oficiolink';
+import { BadgeCheck, Calendar, Camera, CheckCircle2, Clock, Inbox, MapPin, Phone, Plus, ShieldAlert, Star, User, XCircle } from 'lucide-react';
+import { AppNotification, AppView, IdentityState, ServiceRequest, ServiceRequestStatus, Specialist, UserProfile } from '../types/oficiolink';
 import {
   addPortfolioProject,
   friendlyError,
@@ -13,11 +13,18 @@ import { firstError, portfolioSchema, quoteSchema, reviewSchema } from '../secur
 import { validateImage } from '../security/uploads';
 import { Avatar, Badge, Button, Card, Container, PageHeader, formatMXN } from '../components/ui';
 import { SignedImage } from '../components/SignedImage';
+import { mapsLink } from '../services/geolocation';
+
+function whenLabel(r: ServiceRequest): string {
+  if (!r.suggestedAt) return r.suggestedDate;
+  return new Date(r.suggestedAt).toLocaleString('es-MX', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}
 
 interface DashboardViewProps {
   profile: UserProfile;
   requests: ServiceRequest[];
   specialists: Specialist[];
+  notifications: AppNotification[];
   onRefresh: () => Promise<void>;
   onNotify: (msg: string) => void;
   onNavigate: (view: AppView) => void;
@@ -35,7 +42,7 @@ const STATUS: Record<ServiceRequestStatus, { label: string; tone: 'red' | 'blue'
 
 const field = 'w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:border-[#FF2E3A] focus:outline-none';
 
-export const DashboardView: React.FC<DashboardViewProps> = ({ profile, requests, specialists, onRefresh, onNotify, onNavigate, onOpenNewRequest, onViewSpecialist }) => {
+export const DashboardView: React.FC<DashboardViewProps> = ({ profile, requests, specialists, notifications, onRefresh, onNotify, onNavigate, onOpenNewRequest, onViewSpecialist }) => {
   const isSpec = profile.role === 'specialist';
   const [filter, setFilter] = useState<'all' | ServiceRequestStatus>('all');
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +57,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile, requests,
   const [scores, setScores] = useState({ punctuality: 5, quality: 5, cleanliness: 5, fairPrice: 5 });
   const [comment, setComment] = useState('');
 
-  const [contacts, setContacts] = useState<Record<string, { address: string; phone: string }>>({});
+  const [contacts, setContacts] = useState<Record<string, { address: string; phone: string; lat: number | null; lng: number | null }>>({});
 
   const [showProject, setShowProject] = useState(false);
   const [proj, setProj] = useState({ title: '', location: '', duration: '', cost: 0, description: '' });
@@ -177,6 +184,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile, requests,
 
       {error && <div role="alert" className="mb-6 p-4 rounded-xl bg-red-50 text-[#B91C1C] text-sm">{error}</div>}
 
+      {isSpec && (() => {
+        const notice = notifications.find((n) => n.kind === 'review_deletion_notice');
+        const cleared = notice && notifications.some((n) => n.kind === 'review_case_dismissed' && n.createdAt > notice.createdAt);
+        const warning = notifications.find((n) => n.kind === 'review_warning' && !n.read);
+        const shown = notice && !cleared ? { n: notice, severe: true } : warning ? { n: warning, severe: false } : null;
+        return shown ? (
+          <div role="alert" className={`mb-6 p-5 rounded-2xl border flex items-start gap-3 ${shown.severe ? 'bg-red-50 border-red-200 text-[#991B1B]' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+            <ShieldAlert className="w-6 h-6 shrink-0" />
+            <div>
+              <p className="font-display font-bold">{shown.n.title}</p>
+              <p className="text-sm mt-1">{shown.n.body}</p>
+            </div>
+          </div>
+        ) : null;
+      })()}
+
       {isSpec && identity && identity.status !== 'approved' && (
         <Card className="p-5 mb-6 flex flex-wrap items-center justify-between gap-3 border-amber-200 bg-amber-50/50">
           <p className="text-sm text-slate-800 flex items-start gap-2">
@@ -292,7 +315,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile, requests,
                   <p className="text-sm text-slate-600 mt-1 line-clamp-2">{r.problemDescription}</p>
                   <div className="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-sm text-slate-600">
                     <span className="inline-flex items-center gap-1.5"><MapPin className="w-4 h-4" />{r.clientZone}</span>
-                    <span className="inline-flex items-center gap-1.5"><Calendar className="w-4 h-4" />{r.suggestedDate}</span>
+                    <span className="inline-flex items-center gap-1.5"><Calendar className="w-4 h-4" />{whenLabel(r)}</span>
                     <span className="inline-flex items-center gap-1.5"><User className="w-4 h-4" />{isSpec ? r.clientName : r.specialistName}</span>
                   </div>
                 </div>
@@ -346,6 +369,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile, requests,
                     <p className="text-sm text-slate-800 bg-emerald-50 rounded-xl p-3 flex flex-wrap gap-x-6 gap-y-1">
                       <span className="inline-flex items-center gap-1.5"><MapPin className="w-4 h-4" />{contact.address}</span>
                       <span className="inline-flex items-center gap-1.5"><Phone className="w-4 h-4" />{contact.phone}</span>
+                      {contact.lat != null && contact.lng != null && (
+                        <a href={mapsLink(contact.lat, contact.lng)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-[#E0212D] hover:underline">
+                          <MapPin className="w-4 h-4" />Abrir en el mapa
+                        </a>
+                      )}
                     </p>
                   ) : (
                     <Button size="sm" variant="secondary" onClick={() => void showContact(r)}><MapPin className="w-4 h-4" />Ver dirección y teléfono</Button>

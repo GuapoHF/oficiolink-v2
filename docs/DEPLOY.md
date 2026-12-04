@@ -14,6 +14,10 @@ En **SQL Editor** ejecuta, **en este orden**, el contenido de cada archivo de `d
 3. `03_security_triggers.sql`
 4. `04_seed_data.sql`
 5. `05_production_hardening.sql`
+6. `06_review_alerts.sql` (avisos por reseñas negativas y baja de cuentas)
+7. `07_location_and_schedule.sql` (fecha/hora real y ubicación cifrada en las solicitudes)
+8. `08_account_deletion_support.sql` (permite borrar cuentas sin romper la bitácora inmutable)
+9. `09_storage_hardening.sql` (el bucket público de portafolios deja de poder listarse)
 
 > Si `05` falla con `vault.decrypted_secrets does not exist`, activa la extensión en
 > **Database → Extensions → supabase_vault** y vuelve a ejecutarlo.
@@ -74,5 +78,23 @@ Lista de comprobación manual:
 - [ ] El especialista sube INE, reverso y selfie, y queda **pendiente**.
 - [ ] El administrador ve los documentos, aprueba, y el especialista aparece en el directorio.
 - [ ] Un cliente solicita, el especialista cotiza, el cliente aprueba, el especialista ve la dirección y finaliza.
+- [ ] En "Nueva solicitud": el calendario y el reloj eligen la cita; "Usar mi ubicación actual" rellena la dirección (en producción requiere HTTPS).
 - [ ] El cliente califica; el promedio del especialista se actualiza.
 - [ ] Un usuario sin sesión no puede abrir Mis solicitudes ni Revisión.
+
+## 10. Dejar el sistema desde cero (conservando a los administradores)
+
+Útil antes de una demostración. **Es irreversible.** Requiere haber ejecutado el script `08`.
+
+1. **Vista previa.** En el SQL Editor mira qué cuentas hay; las de rol `admin` se conservarán:
+
+```sql
+select u.email, p.role from auth.users u left join public.users_profiles p on p.id = u.id order by p.role, u.email;
+```
+
+2. **Borra los archivos de Storage a mano** (el script SQL no puede: Supabase protege esas tablas). En **Storage**, abre cada bucket (`identity-docs`, `portfolios`, `request-photos`), selecciona todo y bórralo. Los documentos de identidad son datos sensibles: no los dejes huérfanos.
+3. **Ejecuta** el contenido de `database/maintenance/reset_demo_data.sql` en el SQL Editor. Al final lista las cuentas que quedaron: deben ser solo administradores. Si no existe ningún administrador, se aborta sin borrar nada.
+4. **No toques** el secreto `pii_master_key` de Vault ni el catálogo de oficios: la app los necesita.
+5. Los navegadores que tenían sesión de una cuenta borrada se cierran solos al intentar renovarla; para la demostración usa una ventana de incógnito.
+
+Se conserva la bitácora de auditoría (con los usuarios borrados anonimizados): es inmutable por diseño.

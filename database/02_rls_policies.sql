@@ -258,13 +258,9 @@ CREATE POLICY "storage_identity_docs_owner_or_admin_select"
     )
   );
 
--- Bucket público `portfolios`: lectura pública, escritura restringida a la carpeta del especialista autenticado
-CREATE POLICY "storage_portfolios_public_select"
-  ON storage.objects
-  FOR SELECT
-  TO public
-  USING (bucket_id = 'portfolios');
-
+-- Bucket público `portfolios`: las imágenes se sirven por su URL pública, que NO necesita política SELECT.
+-- (Una política SELECT amplia permitiría a cualquier cliente LISTAR todos los archivos del bucket.)
+-- Escritura restringida a la carpeta del especialista autenticado:
 CREATE POLICY "storage_portfolios_specialist_insert"
   ON storage.objects
   FOR INSERT

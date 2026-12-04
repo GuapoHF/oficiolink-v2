@@ -192,6 +192,7 @@ export async function fetchMyRequests(): Promise<ServiceRequest[]> {
     problemDescription: r.problem_description,
     urgency: r.urgency as UrgencyLevel,
     suggestedDate: r.suggested_date,
+    suggestedAt: r.suggested_at ?? undefined,
     estimatedBudgetMXN: Number(r.estimated_budget_mxn),
     quotedAmountMXN: r.quoted_amount_mxn != null ? Number(r.quoted_amount_mxn) : undefined,
     quoteNotes: r.quote_notes ?? undefined,
@@ -221,8 +222,10 @@ export interface NewRequestInput {
   zone: string;
   address: string;
   phone: string;
-  suggestedDate: string;
+  suggestedAt: string;
   budget: number;
+  lat?: number | null;
+  lng?: number | null;
 }
 
 export async function createServiceRequest(uid: string, input: NewRequestInput, photo?: File | null): Promise<{ id: string; folio: string }> {
@@ -237,9 +240,11 @@ export async function createServiceRequest(uid: string, input: NewRequestInput, 
       p_zone: input.zone,
       p_address: input.address,
       p_phone: input.phone,
-      p_suggested_date: input.suggestedDate,
+      p_suggested_at: input.suggestedAt,
       p_budget: input.budget,
       p_photos: photos,
+      p_lat: input.lat ?? null,
+      p_lng: input.lng ?? null,
     })
   ) as Row[];
   return { id: rows[0].id, folio: rows[0].folio };
@@ -249,9 +254,10 @@ export async function transitionRequest(id: string, status: ServiceRequestStatus
   check(await sb().rpc('transition_service_request', { p_request_id: id, p_new_status: status, p_quoted_amount: amount ?? null, p_quote_notes: notes ?? null }));
 }
 
-export async function getRequestContact(id: string): Promise<{ address: string; phone: string }> {
+export async function getRequestContact(id: string): Promise<{ address: string; phone: string; lat: number | null; lng: number | null }> {
   const rows = check(await sb().rpc('get_request_contact', { p_request_id: id })) as Row[];
-  return { address: rows[0]?.address ?? '', phone: rows[0]?.phone ?? '' };
+  const r = rows[0] ?? {};
+  return { address: r.address ?? '', phone: r.phone ?? '', lat: r.lat != null ? Number(r.lat) : null, lng: r.lng != null ? Number(r.lng) : null };
 }
 
 export async function submitReview(

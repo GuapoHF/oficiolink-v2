@@ -126,6 +126,8 @@ export interface ServiceRequest {
   problemDescription: string;
   urgency: UrgencyLevel;
   suggestedDate: string;
+  /** Fecha y hora sugeridas (ISO); las solicitudes antiguas solo tienen suggestedDate */
+  suggestedAt?: string;
   estimatedBudgetMXN: number;
   quotedAmountMXN?: number;
   quoteNotes?: string;

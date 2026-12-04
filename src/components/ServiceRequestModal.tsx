@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, Calendar, Camera, Lock, Send, ShieldCheck, X } from 'lucide-react';
+import { AlertCircle, Camera, CheckCircle2, Crosshair, Loader2, Lock, MapPin, Send, ShieldCheck, X } from 'lucide-react';
 import { Specialist, UrgencyLevel } from '../types/oficiolink';
-import { requestSchema, firstError } from '../security/schemas';
+import { requestSchemaChecked, firstError } from '../security/schemas';
 import { validateImage } from '../security/uploads';
 import { createServiceRequest, friendlyError } from '../services/api';
+import { getDeviceLocation, reverseGeocode } from '../services/geolocation';
+import { DateTimePicker } from './DateTimePicker';
 import { Avatar } from './ui';
 
 interface ServiceRequestModalProps {
@@ -33,7 +35,10 @@ export const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [urgency, setUrgency] = useState<UrgencyLevel>('proximos_dias');
-  const [suggestedDate, setSuggestedDate] = useState('');
+  const [suggestedAt, setSuggestedAt] = useState<string | null>(null);
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locState, setLocState] = useState<'idle' | 'locating' | 'done' | 'error'>('idle');
+  const [locMsg, setLocMsg] = useState<string | null>(null);
   const [budget, setBudget] = useState(1500);
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
@@ -58,6 +63,36 @@ export const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
   const lbl = 'block text-sm font-medium text-slate-700';
   const inp = 'mt-1 w-full px-3.5 h-11 rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-[#FF2E3A] focus:outline-none';
 
+  const useMyLocation = async () => {
+    setLocState('locating');
+    setLocMsg(null);
+    try {
+      const loc = await getDeviceLocation();
+      setCoords({ lat: loc.lat, lng: loc.lng });
+      const place = await reverseGeocode(loc.lat, loc.lng);
+      if (place) {
+        setAddress(place.address);
+        setZone(place.zone);
+      }
+      const precision = loc.accuracy > 300 ? ` La precisión es baja (~${loc.accuracy} m): revisa la dirección con cuidado.` : ` Precisión aproximada: ${loc.accuracy} m.`;
+      setLocState('done');
+      setLocMsg(
+        (place
+          ? 'Ubicación detectada y dirección rellenada. Revísala y agrega número interior o referencias.'
+          : 'Ubicación guardada, pero no pudimos obtener la dirección escrita. Escríbela a mano.') + precision
+      );
+    } catch (err) {
+      setLocState('error');
+      setLocMsg(err instanceof Error ? err.message : 'No se pudo obtener tu ubicación.');
+    }
+  };
+
+  const clearLocation = () => {
+    setCoords(null);
+    setLocState('idle');
+    setLocMsg(null);
+  };
+
   const pickPhoto = async (f: File | undefined) => {
     setPhotoError(null);
     if (!f) return setPhoto(null);
@@ -73,7 +108,7 @@ export const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
     e.preventDefault();
     setError(null);
     if (!target) return setError('Elige un especialista.');
-    const parsed = requestSchema.safeParse({ specialistId: target.id, title, description, urgency, zone, address, phone, suggestedDate, budget });
+    const parsed = requestSchemaChecked.safeParse({ specialistId: target.id, title, description, urgency, zone, address, phone, suggestedAt, budget, lat: coords?.lat ?? null, lng: coords?.lng ?? null });
     if (!parsed.success) return setError(firstError(parsed.error));
     setBusy(true);
     try {
@@ -83,6 +118,8 @@ export const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
       setDescription('');
       setAddress('');
       setPhoto(null);
+      setSuggestedAt(null);
+      clearLocation();
       onCreated(res.folio, target.name);
     } catch (err) {
       setError(friendlyError(err));
@@ -160,11 +197,12 @@ export const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
             </div>
           </fieldset>
 
+          <div>
+            <p className="text-sm font-medium text-slate-700 mb-1">¿Cuándo quieres la visita?</p>
+            <DateTimePicker value={suggestedAt} onChange={setSuggestedAt} />
+          </div>
+
           <div className="grid sm:grid-cols-2 gap-4">
-            <label className={lbl}>
-              <span className="inline-flex items-center gap-1.5"><Calendar className="w-4 h-4 text-slate-400" />Fecha y horario sugerido</span>
-              <input value={suggestedDate} onChange={(e) => setSuggestedDate(e.target.value)} className={inp} placeholder="Ej. Mañana por la tarde" />
-            </label>
             <label className={lbl}>Presupuesto estimado (MXN)
               <input type="number" min={100} value={budget} onChange={(e) => setBudget(Number(e.target.value))} className={inp} />
             </label>
@@ -172,14 +210,36 @@ export const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
               <span className="inline-flex items-center gap-1.5"><Lock className="w-3.5 h-3.5 text-slate-400" />Teléfono</span>
               <input value={phone} onChange={(e) => setPhone(e.target.value)} className={inp} inputMode="tel" autoComplete="tel" />
             </label>
-            <label className={lbl}>Colonia o zona (visible para el especialista)
+          </div>
+
+          <fieldset className="rounded-xl border border-slate-300 p-4 space-y-4">
+            <legend className="px-2 text-sm font-medium text-slate-700 inline-flex items-center gap-1.5"><MapPin className="w-4 h-4 text-slate-400" />Dónde será el servicio</legend>
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" onClick={() => void useMyLocation()} disabled={locState === 'locating'} className="inline-flex items-center gap-2 px-4 h-10 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60">
+                {locState === 'locating' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Crosshair className="w-4 h-4 text-[#FF2E3A]" />}
+                {locState === 'locating' ? 'Buscando tu ubicación…' : coords ? 'Actualizar mi ubicación' : 'Usar mi ubicación actual'}
+              </button>
+              {coords && (
+                <button type="button" onClick={clearLocation} className="text-sm font-semibold text-slate-500 hover:text-slate-800 hover:underline">Quitar ubicación</button>
+              )}
+            </div>
+            {locMsg && (
+              <p role="status" className={`text-sm flex items-start gap-2 ${locState === 'error' ? 'text-[#B91C1C]' : 'text-emerald-800'}`}>
+                {locState === 'error' ? <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> : <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />}
+                <span>{locMsg}</span>
+              </p>
+            )}
+            <p className="text-xs text-slate-500">
+              Tu navegador te pedirá permiso. Para convertir tu ubicación en dirección se consulta OpenStreetMap. La ubicación exacta se guarda cifrada y solo la ve el especialista cuando apruebes su cotización.
+            </p>
+            <label className={`${lbl} block`}>Colonia o zona (visible para el especialista)
               <input value={zone} onChange={(e) => setZone(e.target.value)} className={inp} placeholder="Ej. Col. Del Valle, Benito Juárez" />
             </label>
-            <label className={`${lbl} sm:col-span-2`}>
-              <span className="inline-flex items-center gap-1.5"><Lock className="w-3.5 h-3.5 text-slate-400" />Dirección exacta (cifrada)</span>
-              <input value={address} onChange={(e) => setAddress(e.target.value)} className={inp} autoComplete="street-address" />
+            <label className={`${lbl} block`}>
+              <span className="inline-flex items-center gap-1.5"><Lock className="w-3.5 h-3.5 text-slate-400" />Dirección exacta y referencias (cifrada)</span>
+              <input value={address} onChange={(e) => setAddress(e.target.value)} className={inp} autoComplete="street-address" placeholder="Calle, número, interior, referencias" />
             </label>
-          </div>
+          </fieldset>
 
           <div>
             <p className="text-sm font-medium text-slate-700">Foto del problema (opcional)</p>

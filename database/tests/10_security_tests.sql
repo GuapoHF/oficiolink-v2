@@ -274,15 +274,23 @@ INSERT INTO storage.objects (bucket_id, name) VALUES ('request-photos', '1111111
 BEGIN;
 SELECT t.as_user(:c1);
 SELECT t.denied('solicitud a especialista NO verificado',
-  $q$SELECT * FROM public.create_service_request('44444444-4444-4444-4444-444444444444','Falla eléctrica','Se va la luz al usar el horno','proximos_dias','Col. Del Valle','Calle Uno 123, CDMX','5512345678','Mañana',2500,ARRAY[]::TEXT[])$q$, 'no está verificado');
+  $q$SELECT * FROM public.create_service_request('44444444-4444-4444-4444-444444444444','Falla eléctrica','Se va la luz al usar el horno','proximos_dias','Col. Del Valle','Calle Uno 123, CDMX','5512345678',NOW() + INTERVAL '1 day',2500,ARRAY[]::TEXT[])$q$, 'no está verificado');
 SELECT t.denied('teléfono inválido',
-  $q$SELECT * FROM public.create_service_request('33333333-3333-3333-3333-333333333333','Falla eléctrica','Se va la luz al usar el horno','proximos_dias','Col. Del Valle','Calle Uno 123, CDMX','123','Mañana',2500,ARRAY[]::TEXT[])$q$, 'teléfono');
+  $q$SELECT * FROM public.create_service_request('33333333-3333-3333-3333-333333333333','Falla eléctrica','Se va la luz al usar el horno','proximos_dias','Col. Del Valle','Calle Uno 123, CDMX','123',NOW() + INTERVAL '1 day',2500,ARRAY[]::TEXT[])$q$, 'teléfono');
 SELECT t.denied('presupuesto absurdo',
-  $q$SELECT * FROM public.create_service_request('33333333-3333-3333-3333-333333333333','Falla eléctrica','Se va la luz al usar el horno','proximos_dias','Col. Del Valle','Calle Uno 123, CDMX','5512345678','Mañana',-5,ARRAY[]::TEXT[])$q$, 'presupuesto');
+  $q$SELECT * FROM public.create_service_request('33333333-3333-3333-3333-333333333333','Falla eléctrica','Se va la luz al usar el horno','proximos_dias','Col. Del Valle','Calle Uno 123, CDMX','5512345678',NOW() + INTERVAL '1 day',-5,ARRAY[]::TEXT[])$q$, 'presupuesto');
 SELECT t.denied('foto de otra carpeta',
-  $q$SELECT * FROM public.create_service_request('33333333-3333-3333-3333-333333333333','Falla eléctrica','Se va la luz al usar el horno','proximos_dias','Col. Del Valle','Calle Uno 123, CDMX','5512345678','Mañana',2500,ARRAY['99999999-9999-9999-9999-999999999999/x.jpg'])$q$, 'fuera de tu carpeta');
+  $q$SELECT * FROM public.create_service_request('33333333-3333-3333-3333-333333333333','Falla eléctrica','Se va la luz al usar el horno','proximos_dias','Col. Del Valle','Calle Uno 123, CDMX','5512345678',NOW() + INTERVAL '1 day',2500,ARRAY['99999999-9999-9999-9999-999999999999/x.jpg'])$q$, 'fuera de tu carpeta');
+SELECT t.denied('fecha en el pasado rechazada',
+  $q$SELECT * FROM public.create_service_request('33333333-3333-3333-3333-333333333333','Falla eléctrica','Se va la luz al usar el horno','proximos_dias','Col. Del Valle','Calle Uno 123, CDMX','5512345678',NOW() - INTERVAL '2 days',2500,ARRAY[]::TEXT[])$q$, 'fecha y hora');
+SELECT t.denied('fecha a más de un año rechazada',
+  $q$SELECT * FROM public.create_service_request('33333333-3333-3333-3333-333333333333','Falla eléctrica','Se va la luz al usar el horno','proximos_dias','Col. Del Valle','Calle Uno 123, CDMX','5512345678',NOW() + INTERVAL '2 years',2500,ARRAY[]::TEXT[])$q$, 'fecha y hora');
+SELECT t.denied('ubicación fuera de México rechazada',
+  $q$SELECT * FROM public.create_service_request('33333333-3333-3333-3333-333333333333','Falla eléctrica','Se va la luz al usar el horno','proximos_dias','Col. Del Valle','Calle Uno 123, CDMX','5512345678',NOW() + INTERVAL '1 day',2500,ARRAY[]::TEXT[],40.4168,-3.7038)$q$, 'dentro de México');
+SELECT t.denied('latitud sin longitud rechazada',
+  $q$SELECT * FROM public.create_service_request('33333333-3333-3333-3333-333333333333','Falla eléctrica','Se va la luz al usar el horno','proximos_dias','Col. Del Valle','Calle Uno 123, CDMX','5512345678',NOW() + INTERVAL '1 day',2500,ARRAY[]::TEXT[],19.39,NULL)$q$, 'latitud y longitud');
 SELECT t.ok('cliente crea solicitud válida',
-  $q$SELECT * FROM public.create_service_request('33333333-3333-3333-3333-333333333333','Falla eléctrica','Se va la luz al usar el horno','proximos_dias','Col. Del Valle','Calle Uno 123, CDMX','5512345678','Mañana',2500,ARRAY['11111111-1111-1111-1111-111111111111/p1.jpg'])$q$);
+  $q$SELECT * FROM public.create_service_request('33333333-3333-3333-3333-333333333333','Falla eléctrica','Se va la luz al usar el horno','proximos_dias','Col. Del Valle','Calle Uno 123, CDMX','5512345678',NOW() + INTERVAL '1 day',2500,ARRAY['11111111-1111-1111-1111-111111111111/p1.jpg'],19.3910,-99.1570)$q$);
 SELECT t.denied('INSERT directo en service_requests',
   $q$INSERT INTO public.service_requests (folio, client_id, specialist_id, problem_title, problem_description, address_encrypted, client_zone_public, suggested_date, estimated_budget_mxn) VALUES ('X','11111111-1111-1111-1111-111111111111','33333333-3333-3333-3333-333333333333','Titulo largo','Descripción larga ok','\x00','z','m',500)$q$, 'permission denied');
 SELECT t.denied('UPDATE directo de estado',
@@ -298,6 +306,10 @@ COMMIT;
 
 SELECT t.eq('la dirección está cifrada en disco',
   $q$SELECT (position('Calle Uno' IN encode(address_encrypted, 'escape')) = 0)::TEXT FROM public.service_requests$q$, 'true');
+SELECT t.eq('la ubicación está cifrada en disco',
+  $q$SELECT (position('19.391' IN encode(location_encrypted, 'escape')) = 0)::TEXT FROM public.service_requests WHERE location_encrypted IS NOT NULL LIMIT 1$q$, 'true');
+SELECT t.eq('la fecha sugerida quedó como timestamp real',
+  $q$SELECT (suggested_at > NOW())::TEXT FROM public.service_requests ORDER BY created_at LIMIT 1$q$, 'true');
 SELECT t.eq('el teléfono está cifrado en disco',
   $q$SELECT (position('5512345678' IN encode(client_phone_encrypted, 'escape')) = 0)::TEXT FROM public.service_requests$q$, 'true');
 
@@ -335,6 +347,8 @@ SELECT t.eq('el cliente ve el monto cotizado',
   $q$SELECT quoted_amount_mxn::TEXT FROM public.service_requests$q$, '2800.00');
 SELECT t.ok('el cliente aprueba la cotización',
   format($q$SELECT public.transition_service_request(%L, 'in_progress')$q$, :'req1'));
+SELECT t.eq('el cliente obtiene su ubicación descifrada',
+  format($q$SELECT lat::TEXT || ',' || lng::TEXT FROM public.get_request_contact(%L)$q$, :'req1'), '19.391000,-99.157000');
 SELECT t.eq('el cliente obtiene su dirección descifrada',
   format($q$SELECT address FROM public.get_request_contact(%L)$q$, :'req1'), 'Calle Uno 123, CDMX');
 SELECT t.reset();
@@ -344,6 +358,7 @@ BEGIN;
 SELECT t.as_user(:s1);
 SELECT t.eq('con trabajo aprobado el especialista obtiene la dirección',
   format($q$SELECT address FROM public.get_request_contact(%L)$q$, :'req1'), 'Calle Uno 123, CDMX');
+SELECT t.eq('y la ubicación para llegar', format($q$SELECT lat::TEXT || ',' || lng::TEXT FROM public.get_request_contact(%L)$q$, :'req1'), '19.391000,-99.157000');
 SELECT t.eq('y el teléfono', format($q$SELECT phone FROM public.get_request_contact(%L)$q$, :'req1'), '5512345678');
 SELECT t.rows('el especialista ve la foto del problema en Storage',
   $q$SELECT id FROM storage.objects WHERE bucket_id = 'request-photos'$q$, 1);
@@ -397,7 +412,7 @@ COMMIT;
 BEGIN;
 SELECT t.as_user(:c1);
 SELECT t.ok('segunda solicitud (queda en requested)',
-  $q$SELECT * FROM public.create_service_request('33333333-3333-3333-3333-333333333333','Otra falla distinta','Cambio de contactos en la sala','programado','Col. Roma','Calle Dos 456, CDMX','5598765432','Viernes',1800,ARRAY[]::TEXT[])$q$);
+  $q$SELECT * FROM public.create_service_request('33333333-3333-3333-3333-333333333333','Otra falla distinta','Cambio de contactos en la sala','programado','Col. Roma','Calle Dos 456, CDMX','5598765432',NOW() + INTERVAL '1 day',1800,ARRAY[]::TEXT[])$q$);
 SELECT t.reset();
 COMMIT;
 SELECT id AS req2 FROM public.service_requests WHERE status = 'requested' LIMIT 1 \gset
@@ -447,7 +462,7 @@ DELETE FROM vault.secrets WHERE name = 'pii_master_key';
 BEGIN;
 SELECT t.as_user(:c1);
 SELECT t.denied('sin llave en Vault no se crean solicitudes',
-  $q$SELECT * FROM public.create_service_request('33333333-3333-3333-3333-333333333333','Falla sin llave','Descripción suficiente aquí','programado','Col. Roma','Calle Tres 789, CDMX','5511223344','Lunes',1000,ARRAY[]::TEXT[])$q$, 'CONFIG_ERROR');
+  $q$SELECT * FROM public.create_service_request('33333333-3333-3333-3333-333333333333','Falla sin llave','Descripción suficiente aquí','programado','Col. Roma','Calle Tres 789, CDMX','5511223344',NOW() + INTERVAL '1 day',1000,ARRAY[]::TEXT[])$q$, 'CONFIG_ERROR');
 SELECT t.reset();
 COMMIT;
 

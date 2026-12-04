@@ -16,6 +16,7 @@ código del navegador, el servidor sigue rechazando lo que no corresponde.
 | Cifrado AES-256 | Teléfono, dirección, CURP y clave de elector se cifran **en el servidor** con `pgp_sym_encrypt`. La llave está en Supabase Vault y nunca llega al navegador. Si falta, la operación falla (no guarda en claro). | `private.encrypt_pii()` |
 | Verificación de identidad | INE (frente/reverso) y selfie se guardan en un bucket **privado**. Un administrador los compara y aprueba o rechaza; nadie puede aprobarse a sí mismo. | `submit_identity_verification()`, `review_identity_verification()` |
 | Solicitudes | Las transiciones (cotizar → aprobar → completar → cancelar) las valida el servidor según el rol. No hay `INSERT`/`UPDATE` directo. | `create_service_request()`, `transition_service_request()` |
+| Ubicación exacta | "Usar mi ubicación" lee el GPS solo cuando el usuario lo pide (el navegador pide permiso). Las coordenadas se validan (dentro de México) y se guardan cifradas con la dirección; el especialista las recibe solo al aprobarse la cotización. | `07_location_and_schedule.sql`, `src/services/geolocation.ts` |
 | Contacto liberado | El especialista solo obtiene la dirección y teléfono exactos cuando el cliente aprueba su cotización; cada lectura queda en bitácora. | `get_request_contact()` |
 | Reseñas | Solo el cliente de un servicio **completado**, una por orden, sin edición ni borrado. La reputación se calcula en el servidor. | `verified_reviews` (RLS + trigger) |
 | Reseñas negativas | Con 3 reseñas de menos de 3 estrellas el especialista recibe una advertencia; con 5, el aviso de eliminación y un caso para un administrador, que decide dar de baja la cuenta o descartar la alerta. La baja es lógica (se conserva el historial) y bloquea el inicio de sesión. | `06_review_alerts.sql` |
@@ -44,6 +45,7 @@ forjar o borrar la bitácora, y operar sin llave de cifrado. Todas deben fallar.
 - **El administrador es un punto de confianza:** puede ver documentos y CURP. Cada consulta de la cola queda en bitácora. Se recomienda activar MFA en la cuenta de Supabase y limitar quién es admin.
 - **La llave `pii_master_key` debe respaldarse.** Si se pierde, los datos cifrados no se pueden recuperar; si se filtra, se deben re-cifrar.
 - **Límites de intentos, confirmación de correo y Captcha se configuran en el panel de Supabase** (ver `docs/DEPLOY.md`); no los impone este repositorio.
+- **Dirección a partir de la ubicación:** para convertir coordenadas en dirección, el navegador del cliente consulta OpenStreetMap (Nominatim), de modo que esas coordenadas llegan a un tercero. Su política de uso público es para tráfico bajo; en producción con volumen conviene un geocodificador propio o de pago (cambiar `GEOCODER` en `src/services/geolocation.ts` y la CSP en `vercel.json`).
 - No hay autenticación de dos factores para usuarios finales.
 - Las imágenes del portafolio están en un bucket público (por diseño); no subas ahí documentos personales.
 - El directorio no tiene paginación del lado del servidor más allá de un máximo de 200 especialistas.

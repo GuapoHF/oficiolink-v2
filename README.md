@@ -11,7 +11,7 @@ y reseñas que solo pueden dejar quienes contrataron el servicio.
 - **Cuentas reales** (cliente, especialista y administrador) con confirmación de correo.
 - **Verificación de identidad**: el especialista sube INE y selfie a un almacén privado; un administrador los revisa y aprueba o rechaza.
 - **Calidad del servicio**: con 3 reseñas negativas el especialista recibe una advertencia; con 5 se le avisa que su cuenta será eliminada y un administrador decide la baja.
-- **Solicitudes de servicio**: el cliente pide, el especialista cotiza, el cliente aprueba, el especialista completa y el cliente califica. Dirección y teléfono van cifrados y solo se liberan al aprobar.
+- **Solicitudes de servicio** con calendario y reloj para la cita y ubicación automática (GPS): el cliente pide, el especialista cotiza, el cliente aprueba, el especialista completa y el cliente califica. Dirección y teléfono van cifrados y solo se liberan al aprobar.
 
 ## Tecnología
 
@@ -44,7 +44,7 @@ Sin las variables de Supabase la app muestra una pantalla de configuración en l
 ## Estructura
 
 ```
-database/            Esquema, políticas RLS, triggers, endurecimiento y pruebas (01 → 06)
+database/            Esquema, políticas RLS, triggers, endurecimiento y pruebas (01 → 07)
 docs/DEPLOY.md       Guía de configuración y despliegue
 src/context/         Sesión (AuthContext)
 src/services/        Cliente de Supabase y API tipada

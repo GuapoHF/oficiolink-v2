@@ -15,6 +15,7 @@ En **SQL Editor** ejecuta, **en este orden**, el contenido de cada archivo de `d
 4. `04_seed_data.sql`
 5. `05_production_hardening.sql`
 6. `06_review_alerts.sql` (avisos por reseñas negativas y baja de cuentas)
+7. `07_location_and_schedule.sql` (fecha/hora real y ubicación cifrada en las solicitudes)
 
 > Si `05` falla con `vault.decrypted_secrets does not exist`, activa la extensión en
 > **Database → Extensions → supabase_vault** y vuelve a ejecutarlo.
@@ -75,5 +76,6 @@ Lista de comprobación manual:
 - [ ] El especialista sube INE, reverso y selfie, y queda **pendiente**.
 - [ ] El administrador ve los documentos, aprueba, y el especialista aparece en el directorio.
 - [ ] Un cliente solicita, el especialista cotiza, el cliente aprueba, el especialista ve la dirección y finaliza.
+- [ ] En "Nueva solicitud": el calendario y el reloj eligen la cita; "Usar mi ubicación actual" rellena la dirección (en producción requiere HTTPS).
 - [ ] El cliente califica; el promedio del especialista se actualiza.
 - [ ] Un usuario sin sesión no puede abrir Mis solicitudes ni Revisión.

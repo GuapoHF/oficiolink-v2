@@ -20,7 +20,7 @@ código del navegador, el servidor sigue rechazando lo que no corresponde.
 | Contacto liberado | El especialista solo obtiene la dirección y teléfono exactos cuando el cliente aprueba su cotización; cada lectura queda en bitácora. | `get_request_contact()` |
 | Reseñas | Solo el cliente de un servicio **completado**, una por orden, sin edición ni borrado. La reputación se calcula en el servidor. | `verified_reviews` (RLS + trigger) |
 | Reseñas negativas | Con 3 reseñas de menos de 3 estrellas el especialista recibe una advertencia; con 5, el aviso de eliminación y un caso para un administrador, que decide dar de baja la cuenta o descartar la alerta. La baja es lógica (se conserva el historial) y bloquea el inicio de sesión. | `06_review_alerts.sql` |
-| Bitácora | Eventos críticos escritos por el servidor; inmutable (ni `UPDATE` ni `DELETE`). Solo administradores la leen. | `security_audit_logs`, `fn_block_audit_mutation` |
+| Bitácora | Eventos críticos escritos por el servidor; inmutable (ni `UPDATE` ni `DELETE`). Única excepción: anonimizar al actor cuando su cuenta se elimina. Solo administradores la leen. | `security_audit_logs`, `fn_block_audit_mutation` |
 | Archivos | Se valida la firma real de la imagen (magic bytes), máximo 5 MB, solo JPG/PNG/WebP; los buckets repiten el límite y los tipos. Carpeta por usuario aplicada por política de Storage. | `src/security/uploads.ts`, `05_…` §6 |
 | Entradas | Todo texto pasa por DOMPurify y esquemas Zod; el servidor valida de nuevo. | `src/security/schemas.ts` |
 | Cabeceras HTTP | CSP estricta (sin `unsafe-inline` en scripts), HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP. | `vercel.json` (la lee `vite.config.ts`) |

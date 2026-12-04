@@ -15,6 +15,7 @@ import { DashboardView } from './views/DashboardView';
 import { SecurityView } from './views/SecurityView';
 import { AuthView, AuthMode } from './views/AuthView';
 import { AdminView } from './views/AdminView';
+import { ResetPasswordView } from './views/ResetPasswordView';
 
 const PROTECTED: AppView[] = ['dashboard', 'onboarding', 'admin'];
 const VIEWS: AppView[] = ['landing', 'explorer', 'profile', 'auth', 'onboarding', 'dashboard', 'admin', 'security'];
@@ -27,7 +28,7 @@ function readHash(): { view: AppView; id: string | null } {
 }
 
 export function App() {
-  const { user, profile, loading, profileError, signOut, refreshProfile } = useAuth();
+  const { user, profile, loading, profileError, recovery, signOut, refreshProfile } = useAuth();
 
   const [currentView, setCurrentView] = useState<AppView>(() => readHash().view);
   const [afterAuth, setAfterAuth] = useState<AppView | null>(null);
@@ -52,6 +53,16 @@ export function App() {
     setToast({ msg, kind });
     window.setTimeout(() => setToast((t) => (t?.msg === msg ? null : t)), 5000);
   }, []);
+
+  // Enlaces de correo vencidos o ya usados: Supabase regresa el error en la URL.
+  useEffect(() => {
+    const raw = `${window.location.search}&${window.location.hash.replace(/^#\/?/, '')}`;
+    if (/error_code=otp_expired|error=access_denied/.test(raw)) {
+      notify('El enlace del correo expiró o ya se usó. Solicita uno nuevo.', 'warn');
+      window.history.replaceState(null, '', window.location.pathname + '#/auth');
+      setCurrentView('auth');
+    }
+  }, [notify]);
 
   const reloadSpecialists = useCallback(async () => {
     try {
@@ -88,9 +99,11 @@ export function App() {
   }, [profile, reloadRequests]);
 
   useEffect(() => {
+    // No tocar la URL mientras Supabase procesa el ?code= del enlace del correo.
+    if (loading && /[?&]code=/.test(window.location.search)) return;
     const target = currentView === 'profile' && selectedId ? `#/profile/${encodeURIComponent(selectedId)}` : `#/${currentView}`;
     if (window.location.hash !== target) window.history.pushState(null, '', target);
-  }, [currentView, selectedId]);
+  }, [currentView, selectedId, loading]);
 
   useEffect(() => {
     const onPop = () => {
@@ -228,7 +241,15 @@ export function App() {
       )}
 
       <main className="flex-1">
-        {currentView === 'landing' && (
+        {recovery && (
+          <ResetPasswordView
+            onDone={() => {
+              notify('Contraseña actualizada.');
+              go('dashboard');
+            }}
+          />
+        )}
+        {!recovery && currentView === 'landing' && (
           <LandingView
             categories={categories}
             specialists={specialists}
@@ -239,7 +260,7 @@ export function App() {
             onRegisterSpecialist={registerSpecialist}
           />
         )}
-        {currentView === 'explorer' && (
+        {!recovery && currentView === 'explorer' && (
           <ExplorerView
             categories={categories}
             specialists={specialists}
@@ -251,16 +272,16 @@ export function App() {
             onRequestService={openRequest}
           />
         )}
-        {currentView === 'profile' && selected && (
+        {!recovery && currentView === 'profile' && selected && (
           <ProfileView specialist={selected} allSpecialists={specialists} onSelectSpecialist={openProfile} onRequestService={openRequest} onBackToExplorer={() => go('explorer')} />
         )}
-        {currentView === 'profile' && !selected && (
+        {!recovery && currentView === 'profile' && !selected && (
           <div className="max-w-xl mx-auto px-4 py-20 text-center">
             <p className="text-slate-600">Ese perfil ya no está disponible.</p>
             <button className="mt-4 font-semibold text-[#E0212D] hover:underline" onClick={() => go('explorer')}>Volver a explorar</button>
           </div>
         )}
-        {currentView === 'auth' && (
+        {!recovery && currentView === 'auth' && (
           <AuthView
             key={`${authMode}-${authRole}`}
             initialMode={authMode}
@@ -270,7 +291,7 @@ export function App() {
             }}
           />
         )}
-        {currentView === 'onboarding' && profile && (
+        {!recovery && currentView === 'onboarding' && profile && (
           <OnboardingView
             profile={profile}
             categories={TRADE_CATEGORIES}
@@ -282,7 +303,7 @@ export function App() {
             }}
           />
         )}
-        {currentView === 'dashboard' && profile && profile.role !== 'admin' && (
+        {!recovery && currentView === 'dashboard' && profile && profile.role !== 'admin' && (
           <DashboardView
             profile={profile}
             requests={requests}
@@ -297,8 +318,8 @@ export function App() {
             onViewSpecialist={openProfile}
           />
         )}
-        {currentView === 'admin' && profile?.role === 'admin' && <AdminView onNotify={notify} />}
-        {currentView === 'security' && <SecurityView />}
+        {!recovery && currentView === 'admin' && profile?.role === 'admin' && <AdminView onNotify={notify} />}
+        {!recovery && currentView === 'security' && <SecurityView />}
         {PROTECTED.includes(currentView) && user && !profile && !profileError && (
           <p className="text-center py-24 text-slate-500">Cargando tu cuenta…</p>
         )}

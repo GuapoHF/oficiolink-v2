@@ -27,6 +27,9 @@ export function friendlyError(err: unknown): string {
   if (/captcha/i.test(raw)) return 'No se pudo verificar que eres una persona. Recarga la página e inténtalo de nuevo.';
   if (/jwt expired|invalid jwt|not authenticated|auth_required/i.test(raw)) return 'Tu sesión expiró. Inicia sesión de nuevo.';
   if (/permission denied|row-level security/i.test(raw)) return 'No tienes permiso para realizar esta acción.';
+  if (/different from the old password/i.test(raw)) return 'La contraseña nueva debe ser distinta a la anterior.';
+  if (/otp_expired|link is invalid or has expired|expired/i.test(raw) && /otp|link|token/i.test(raw)) return 'El enlace expiró o ya se usó. Solicita uno nuevo.';
+  if (/code verifier|pkce/i.test(raw)) return 'Abre el enlace en el mismo navegador donde lo solicitaste, o pide uno nuevo.';
   if (/duplicate key/i.test(raw)) return 'Ese registro ya existe.';
   const m = raw.match(/^(?:[A-Z_]{4,}):\s*(.+)$/s);
   return m ? m[1] : raw;

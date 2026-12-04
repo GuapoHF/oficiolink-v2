@@ -18,6 +18,8 @@ interface AuthContextValue {
   profile: UserProfile | null;
   loading: boolean;
   profileError: string | null;
+  recovery: boolean;
+  updatePassword: (password: string) => Promise<void>;
   signIn: (email: string, password: string, captchaToken?: string) => Promise<void>;
   signUp: (args: SignUpArgs) => Promise<{ needsEmailConfirmation: boolean }>;
   signOut: () => Promise<void>;
@@ -32,6 +34,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [recovery, setRecovery] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -43,10 +46,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!data.session) setLoading(false);
       })
       .catch(() => active && setLoading(false));
-    const { data: sub } = sb().auth.onAuthStateChange((_event, session) => {
+    const { data: sub } = sb().auth.onAuthStateChange((event, session) => {
       // Se difiere para no hacer llamadas a Supabase dentro del propio callback de autenticación.
       setTimeout(() => {
         if (!active) return;
+        if (event === 'PASSWORD_RECOVERY') setRecovery(true);
         setUser(session?.user ?? null);
         if (!session) {
           setProfile(null);
@@ -102,12 +106,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setProfile(null);
         setUser(null);
       },
+      recovery,
+      async updatePassword(password) {
+        const { error } = await sb().auth.updateUser({ password });
+        if (error) throw new Error(friendlyError(error));
+        setRecovery(false);
+      },
       async resetPassword(email, captchaToken) {
         const { error } = await sb().auth.resetPasswordForEmail(email, { redirectTo: window.location.origin, captchaToken });
         if (error) throw new Error(friendlyError(error));
       },
     }),
-    [user, profile, loading, profileError, refreshProfile]
+    [user, profile, loading, profileError, recovery, refreshProfile]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

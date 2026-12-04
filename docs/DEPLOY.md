@@ -108,6 +108,7 @@ Se conserva la bitácora de auditoría (con los usuarios borrados anonimizados):
 3. Cuentas para iniciar sesión (contraseña `Demo-OficioLink-2026`, editable en el script):
    - Cliente: `mariana.solis@demo.oficiolink.test`
    - Especialista: `arturo.pineda@demo.oficiolink.test` (tiene solicitudes nuevas, cotizadas, en progreso y concluidas)
-4. Para quitarlo todo: `database/maintenance/reset_demo_data.sql`.
+4. Fotos de perfil (opcional): sube a `portfolios/demo/avatars` una foto por especialista (nombres en `maintenance/seed_demo_avatars.sql`) y ejecuta ese script. Usa personas ficticias (generadas) o con licencia, nunca fotos de personas reales tomadas de internet.
+5. Para quitarlo todo: `database/maintenance/reset_demo_data.sql`.
 
 **No lo cargues en un sistema con usuarios reales:** las reseñas y verificaciones son simuladas y las cuentas comparten una contraseña conocida.

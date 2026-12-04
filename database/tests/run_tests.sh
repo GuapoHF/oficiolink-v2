@@ -35,6 +35,7 @@ COUNTS1=$(psql -tA -d $DB -c "SELECT (SELECT count(*) FROM auth.users)||'/'||(SE
 psql -v ON_ERROR_STOP=1 -q -t -A -d $DB -f maintenance/seed_demo_data.sql >/dev/null || { echo "FAIL  la segunda carga falló"; rc=1; }
 COUNTS2=$(psql -tA -d $DB -c "SELECT (SELECT count(*) FROM auth.users)||'/'||(SELECT count(*) FROM public.service_requests)||'/'||(SELECT count(*) FROM public.verified_reviews)||'/'||(SELECT count(*) FROM public.portfolio_projects)||'/'||(SELECT count(*) FROM auth.identities)")
 if [ "$COUNTS1" = "$COUNTS2" ]; then echo "PASS  la carga es repetible (sin duplicados): $COUNTS1"; else echo "FAIL  la carga duplicó datos: $COUNTS1 -> $COUNTS2"; rc=1; fi
+psql -v ON_ERROR_STOP=1 -q -t -A -d $DB -f maintenance/seed_demo_avatars.sql >/dev/null || { echo "FAIL  la asignación de fotos falló"; rc=1; }
 psql -v ON_ERROR_STOP=1 -q -t -A -d $DB -f tests/13_seed_tests.sql 2>&1 | sed -E 's/^psql:[^ ]+ (NOTICE|ERROR):  //' | grep -E '^(PASS|FAIL|ERROR|CONTEXT|QUERY|===)'
 [ "${PIPESTATUS[0]}" -eq 0 ] || rc=1
 exit $rc

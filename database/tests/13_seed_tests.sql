@@ -35,6 +35,18 @@ SELECT t.eq('el contador de trabajos de cada especialista es realista (>= sus re
 SELECT t.eq('la dirección de las solicitudes está cifrada',
   $q$SELECT count(*)::TEXT FROM public.service_requests WHERE position('Calle' IN encode(address_encrypted, 'escape')) > 0$q$, '0');
 
+SELECT t.eq('los 13 especialistas tienen foto de perfil de demostración',
+  $q$SELECT count(*)::TEXT FROM public.users_profiles WHERE role = 'specialist' AND avatar_url LIKE '%/portfolios/demo/avatars/%.jpg'$q$, '13');
+SELECT t.eq('la foto lleva el nombre del correo',
+  $q$SELECT avatar_url FROM public.users_profiles p JOIN auth.users u ON u.id = p.id WHERE u.email = 'arturo.pineda@demo.oficiolink.test'$q$,
+  'https://vnpautsrbfxaugobnome.supabase.co/storage/v1/object/public/portfolios/demo/avatars/arturo.pineda.jpg');
+SELECT t.eq('los clientes no reciben foto', $q$SELECT count(*)::TEXT FROM public.users_profiles WHERE role = 'client' AND avatar_url IS NOT NULL$q$, '0');
+BEGIN;
+SELECT t.as_anon();
+SELECT t.eq('la foto se ve en el directorio público', $q$SELECT count(*)::TEXT FROM public.v_public_specialists_directory WHERE avatar_url IS NOT NULL$q$, '13');
+SELECT t.reset();
+COMMIT;
+
 -- Panel del cliente demo (Mariana) y del especialista demo (Arturo)
 SELECT id AS mariana FROM auth.users WHERE email = 'mariana.solis@demo.oficiolink.test' \gset
 SELECT id AS arturo FROM auth.users WHERE email = 'arturo.pineda@demo.oficiolink.test' \gset

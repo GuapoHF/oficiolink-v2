@@ -98,3 +98,16 @@ select u.email, p.role from auth.users u left join public.users_profiles p on p.
 5. Los navegadores que tenían sesión de una cuenta borrada se cierran solos al intentar renovarla; para la demostración usa una ventana de incógnito.
 
 Se conserva la bitácora de auditoría (con los usuarios borrados anonimizados): es inmutable por diseño.
+
+## 11. Datos de demostración (opcional, solo para exposiciones)
+
+`database/maintenance/seed_demo_data.sql` carga datos **ficticios**: 13 especialistas verificados (4 de pintura, en 5 ciudades y 8 oficios), 6 clientes, 28 proyectos de portafolio, 52 reseñas y 9 solicitudes en distintos estados. Es repetible (no duplica) y falla con un mensaje claro si falta la llave `pii_master_key`.
+
+1. Sube a **Storage → `portfolios`** una carpeta `demo` con las imágenes de pintura (nombres exactos en la cabecera del script, por ejemplo `pintura-sala-antes.jpg`). Las que falten se muestran con un color y el título del proyecto.
+2. Ejecuta el script en el SQL Editor. Al final muestra un resumen de lo cargado.
+3. Cuentas para iniciar sesión (contraseña `Demo-OficioLink-2026`, editable en el script):
+   - Cliente: `mariana.solis@demo.oficiolink.test`
+   - Especialista: `arturo.pineda@demo.oficiolink.test` (tiene solicitudes nuevas, cotizadas, en progreso y concluidas)
+4. Para quitarlo todo: `database/maintenance/reset_demo_data.sql`.
+
+**No lo cargues en un sistema con usuarios reales:** las reseñas y verificaciones son simuladas y las cuentas comparten una contraseña conocida.

@@ -24,4 +24,17 @@ psql -q -d $DB -c "UPDATE public.users_profiles SET role = 'admin' WHERE id = '5
 psql -v ON_ERROR_STOP=1 -q -t -A -d $DB -f maintenance/reset_demo_data.sql >/dev/null || { echo "FAIL  el reinicio falló"; rc=1; }
 psql -v ON_ERROR_STOP=1 -q -t -A -d $DB -f tests/12_reset_tests.sql 2>&1 | sed -E 's/^psql:[^ ]+ (NOTICE|ERROR):  //' | grep -E '^(PASS|FAIL|ERROR|CONTEXT|QUERY|===)'
 [ "${PIPESTATUS[0]}" -eq 0 ] || rc=1
+echo "== datos de demostración (maintenance/seed_demo_data.sql)"
+# Sin la llave de cifrado debe fallar con claridad y no cargar nada
+psql -q -d $DB -c "DELETE FROM vault.secrets WHERE name = 'pii_master_key'" >/dev/null
+if psql -v ON_ERROR_STOP=1 -q -d $DB -f maintenance/seed_demo_data.sql >/dev/null 2>&1; then echo "FAIL  la carga debía fallar sin la llave de cifrado"; rc=1; else echo "PASS  la carga falla sin la llave de cifrado"; fi
+[ "$(psql -tA -d $DB -c 'SELECT count(*) FROM auth.users')" = "1" ] || { echo "FAIL  la carga fallida dejó datos"; rc=1; }
+psql -q -d $DB -c "INSERT INTO vault.secrets (name, secret) VALUES ('pii_master_key', 'b4e2a8c01d7f4e9a8b3c6d5e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c')" >/dev/null
+psql -v ON_ERROR_STOP=1 -q -t -A -d $DB -f maintenance/seed_demo_data.sql >/dev/null || { echo "FAIL  la carga de datos de demostración falló"; rc=1; }
+COUNTS1=$(psql -tA -d $DB -c "SELECT (SELECT count(*) FROM auth.users)||'/'||(SELECT count(*) FROM public.service_requests)||'/'||(SELECT count(*) FROM public.verified_reviews)||'/'||(SELECT count(*) FROM public.portfolio_projects)||'/'||(SELECT count(*) FROM auth.identities)")
+psql -v ON_ERROR_STOP=1 -q -t -A -d $DB -f maintenance/seed_demo_data.sql >/dev/null || { echo "FAIL  la segunda carga falló"; rc=1; }
+COUNTS2=$(psql -tA -d $DB -c "SELECT (SELECT count(*) FROM auth.users)||'/'||(SELECT count(*) FROM public.service_requests)||'/'||(SELECT count(*) FROM public.verified_reviews)||'/'||(SELECT count(*) FROM public.portfolio_projects)||'/'||(SELECT count(*) FROM auth.identities)")
+if [ "$COUNTS1" = "$COUNTS2" ]; then echo "PASS  la carga es repetible (sin duplicados): $COUNTS1"; else echo "FAIL  la carga duplicó datos: $COUNTS1 -> $COUNTS2"; rc=1; fi
+psql -v ON_ERROR_STOP=1 -q -t -A -d $DB -f tests/13_seed_tests.sql 2>&1 | sed -E 's/^psql:[^ ]+ (NOTICE|ERROR):  //' | grep -E '^(PASS|FAIL|ERROR|CONTEXT|QUERY|===)'
+[ "${PIPESTATUS[0]}" -eq 0 ] || rc=1
 exit $rc

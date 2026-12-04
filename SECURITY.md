@@ -46,6 +46,7 @@ forjar o borrar la bitácora, y operar sin llave de cifrado. Todas deben fallar.
 - **La llave `pii_master_key` debe respaldarse.** Si se pierde, los datos cifrados no se pueden recuperar; si se filtra, se deben re-cifrar.
 - **Límites de intentos, confirmación de correo y Captcha se configuran en el panel de Supabase** (ver `docs/DEPLOY.md`); no los impone este repositorio.
 - **Dirección a partir de la ubicación:** para convertir coordenadas en dirección, el navegador del cliente consulta OpenStreetMap (Nominatim), de modo que esas coordenadas llegan a un tercero. Su política de uso público es para tráfico bajo; en producción con volumen conviene un geocodificador propio o de pago (cambiar `GEOCODER` en `src/services/geolocation.ts` y la CSP en `vercel.json`).
+- **Datos de demostración:** `maintenance/seed_demo_data.sql` crea cuentas con una contraseña conocida y reseñas/verificaciones simuladas. Es solo para exposiciones; jamás en producción.
 - No hay autenticación de dos factores para usuarios finales.
 - Las imágenes del portafolio están en un bucket público (por diseño); no subas ahí documentos personales.
 - El directorio no tiene paginación del lado del servidor más allá de un máximo de 200 especialistas.

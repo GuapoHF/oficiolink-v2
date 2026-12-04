@@ -17,6 +17,7 @@ En **SQL Editor** ejecuta, **en este orden**, el contenido de cada archivo de `d
 6. `06_review_alerts.sql` (avisos por reseñas negativas y baja de cuentas)
 7. `07_location_and_schedule.sql` (fecha/hora real y ubicación cifrada en las solicitudes)
 8. `08_account_deletion_support.sql` (permite borrar cuentas sin romper la bitácora inmutable)
+9. `09_storage_hardening.sql` (el bucket público de portafolios deja de poder listarse)
 
 > Si `05` falla con `vault.decrypted_secrets does not exist`, activa la extensión en
 > **Database → Extensions → supabase_vault** y vuelve a ejecutarlo.

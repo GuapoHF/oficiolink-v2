@@ -220,3 +220,14 @@ SELECT t.denied('no se pueden crear solicitudes para un especialista dado de baj
 
 \echo ''
 \echo '=== TODAS LAS PRUEBAS DE AVISOS POR RESEÑAS PASARON ==='
+
+-- 09: el bucket público no se puede listar (las imágenes se sirven por URL pública)
+INSERT INTO storage.objects (bucket_id, name) VALUES ('portfolios', '33333333-3333-3333-3333-333333333333/foto.jpg');
+BEGIN;
+SELECT t.as_anon();
+SELECT t.rows('anon NO puede listar el bucket público de portafolios', $q$SELECT id FROM storage.objects WHERE bucket_id = 'portfolios'$q$, 0);
+SELECT t.reset();
+SELECT t.as_user('11111111-1111-1111-1111-111111111111');
+SELECT t.rows('un cliente tampoco puede listar el bucket público', $q$SELECT id FROM storage.objects WHERE bucket_id = 'portfolios'$q$, 0);
+SELECT t.reset();
+COMMIT;

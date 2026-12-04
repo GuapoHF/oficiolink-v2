@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 DB=oficiolink_test
 psql -v ON_ERROR_STOP=1 -q -d postgres -c "DROP DATABASE IF EXISTS $DB" -c "CREATE DATABASE $DB"
 psql -v ON_ERROR_STOP=1 -q -d postgres -c "ALTER DATABASE $DB SET search_path = public, extensions"
-for f in tests/00_supabase_stub.sql 01_schema.sql 02_rls_policies.sql 03_security_triggers.sql 04_seed_data.sql 05_production_hardening.sql 06_review_alerts.sql 07_location_and_schedule.sql 08_account_deletion_support.sql; do
+for f in tests/00_supabase_stub.sql 01_schema.sql 02_rls_policies.sql 03_security_triggers.sql 04_seed_data.sql 05_production_hardening.sql 06_review_alerts.sql 07_location_and_schedule.sql 08_account_deletion_support.sql 09_storage_hardening.sql; do
   echo "== aplicando $f"; psql -v ON_ERROR_STOP=1 -q -d $DB -f "$f" 2>&1 | grep -v "^$" | { grep -iv "NOTICE" || true; }
 done
 echo "== pruebas de seguridad"

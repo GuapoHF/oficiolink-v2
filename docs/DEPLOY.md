@@ -14,6 +14,7 @@ En **SQL Editor** ejecuta, **en este orden**, el contenido de cada archivo de `d
 3. `03_security_triggers.sql`
 4. `04_seed_data.sql`
 5. `05_production_hardening.sql`
+6. `06_review_alerts.sql` (avisos por reseñas negativas y baja de cuentas)
 
 > Si `05` falla con `vault.decrypted_secrets does not exist`, activa la extensión en
 > **Database → Extensions → supabase_vault** y vuelve a ejecutarlo.

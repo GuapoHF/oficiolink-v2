@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, LogOut, Menu, Wrench, X } from 'lucide-react';
-import { AppView, UserProfile } from '../types/oficiolink';
+import { AppNotification, AppView, UserProfile } from '../types/oficiolink';
+import { NotificationsBell } from './NotificationsBell';
 import { Avatar } from './ui';
 
 interface NavbarProps {
@@ -12,6 +13,8 @@ interface NavbarProps {
   onRegisterSpecialist: () => void;
   onOpenQuickRequest: () => void;
   onSignOut: () => void;
+  notifications: AppNotification[];
+  onMarkNotificationsRead: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -23,6 +26,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onRegisterSpecialist,
   onOpenQuickRequest,
   onSignOut,
+  notifications,
+  onMarkNotificationsRead,
 }) => {
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -85,6 +90,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {showQuote && (
             <button onClick={onOpenQuickRequest} className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-800 border border-slate-300 hover:bg-slate-50">Cotizar trabajo</button>
           )}
+          {profile && <NotificationsBell notifications={notifications} onMarkRead={onMarkNotificationsRead} />}
           {profile ? (
             <div className="relative" ref={menuRef}>
               <button onClick={() => setMenu(!menu)} aria-expanded={menu} className="flex items-center gap-2 pl-1 pr-3 py-1 rounded-full border border-slate-300 hover:bg-slate-50">
@@ -109,9 +115,12 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
         </div>
 
-        <button className="md:hidden p-2 rounded-lg border border-slate-200" onClick={() => setOpen(!open)} aria-label="Menú" aria-expanded={open}>
-          {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
+        <div className="md:hidden flex items-center gap-2">
+          {profile && <NotificationsBell notifications={notifications} onMarkRead={onMarkNotificationsRead} />}
+          <button className="p-2 rounded-lg border border-slate-200" onClick={() => setOpen(!open)} aria-label="Menú" aria-expanded={open}>
+            {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
       </div>
 
       {open && (

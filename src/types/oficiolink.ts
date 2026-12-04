@@ -182,3 +182,22 @@ export type AppView =
   | 'dashboard'
   | 'admin'
   | 'security';
+
+export interface AppNotification {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface ReviewCase {
+  id: string;
+  specialistId: string;
+  fullName: string;
+  city: string;
+  negativeCount: number;
+  openedAt: string;
+  recentReviews: { rating: number; comment: string; date: string }[];
+}

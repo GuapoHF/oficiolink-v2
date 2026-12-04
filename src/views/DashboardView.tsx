@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { BadgeCheck, Calendar, Camera, CheckCircle2, Clock, Inbox, MapPin, Phone, Plus, Star, User, XCircle } from 'lucide-react';
-import { AppView, IdentityState, ServiceRequest, ServiceRequestStatus, Specialist, UserProfile } from '../types/oficiolink';
+import { BadgeCheck, Calendar, Camera, CheckCircle2, Clock, Inbox, MapPin, Phone, Plus, ShieldAlert, Star, User, XCircle } from 'lucide-react';
+import { AppNotification, AppView, IdentityState, ServiceRequest, ServiceRequestStatus, Specialist, UserProfile } from '../types/oficiolink';
 import {
   addPortfolioProject,
   friendlyError,
@@ -18,6 +18,7 @@ interface DashboardViewProps {
   profile: UserProfile;
   requests: ServiceRequest[];
   specialists: Specialist[];
+  notifications: AppNotification[];
   onRefresh: () => Promise<void>;
   onNotify: (msg: string) => void;
   onNavigate: (view: AppView) => void;
@@ -35,7 +36,7 @@ const STATUS: Record<ServiceRequestStatus, { label: string; tone: 'red' | 'blue'
 
 const field = 'w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:border-[#FF2E3A] focus:outline-none';
 
-export const DashboardView: React.FC<DashboardViewProps> = ({ profile, requests, specialists, onRefresh, onNotify, onNavigate, onOpenNewRequest, onViewSpecialist }) => {
+export const DashboardView: React.FC<DashboardViewProps> = ({ profile, requests, specialists, notifications, onRefresh, onNotify, onNavigate, onOpenNewRequest, onViewSpecialist }) => {
   const isSpec = profile.role === 'specialist';
   const [filter, setFilter] = useState<'all' | ServiceRequestStatus>('all');
   const [error, setError] = useState<string | null>(null);
@@ -176,6 +177,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile, requests,
       />
 
       {error && <div role="alert" className="mb-6 p-4 rounded-xl bg-red-50 text-[#B91C1C] text-sm">{error}</div>}
+
+      {isSpec && (() => {
+        const notice = notifications.find((n) => n.kind === 'review_deletion_notice');
+        const cleared = notice && notifications.some((n) => n.kind === 'review_case_dismissed' && n.createdAt > notice.createdAt);
+        const warning = notifications.find((n) => n.kind === 'review_warning' && !n.read);
+        const shown = notice && !cleared ? { n: notice, severe: true } : warning ? { n: warning, severe: false } : null;
+        return shown ? (
+          <div role="alert" className={`mb-6 p-5 rounded-2xl border flex items-start gap-3 ${shown.severe ? 'bg-red-50 border-red-200 text-[#991B1B]' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+            <ShieldAlert className="w-6 h-6 shrink-0" />
+            <div>
+              <p className="font-display font-bold">{shown.n.title}</p>
+              <p className="text-sm mt-1">{shown.n.body}</p>
+            </div>
+          </div>
+        ) : null;
+      })()}
 
       {isSpec && identity && identity.status !== 'approved' && (
         <Card className="p-5 mb-6 flex flex-wrap items-center justify-between gap-3 border-amber-200 bg-amber-50/50">

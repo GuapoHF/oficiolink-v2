@@ -12,7 +12,7 @@
     "security:check": "node scripts/check-secrets.mjs && npm audit --audit-level=high"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.0",
+    "@supabase/supabase-js": "^2.120.1",
     "dompurify": "^3.2.4",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
